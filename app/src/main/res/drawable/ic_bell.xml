@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 Christian Kierdorf
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="60" android:viewportHeight="60">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M30,5a4,4 0 0 1 4,4v1.500c8,2 13,9 13,17.500v9l5,6v3h-44v-3l5,-6v-9c0,-8.500 5,-15.500 13,-17.500v-1.500a4,4 0 0 1 4,-4z M24,49h12a6,6 0 0 1 -12,0z" />
+</vector>

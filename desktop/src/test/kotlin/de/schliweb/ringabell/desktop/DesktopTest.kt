@@ -1,0 +1,218 @@
+// Copyright (C) 2026 Christian Kierdorf
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package de.schliweb.ringabell.desktop
+
+import de.schliweb.ringabell.core.Notebook
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import javax.sound.sampled.AudioFormat
+import javax.sound.sampled.AudioSystem
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import org.junit.Assume.assumeTrue
+
+class DesktopTest {
+    private val folder: Path = Files.createTempDirectory("ringabell")
+
+    @AfterTest
+    fun clean() {
+        folder.toFile().deleteRecursively()
+    }
+
+    private fun home(name: String) = Files.createDirectories(folder.resolve(name))
+
+    @Test
+    fun remindersAreThereAfterARestart() {
+        val home = home("a")
+        val id = openBook(home) {}.add("Tee", LocalDateTime.of(2026, 12, 24, 9, 0), null).id
+        assertEquals(id, openBook(home) {}.reminders.single().id)
+        // Unreadable: kept aside, not lost.
+        Files.writeString(home.resolve("reminders.json"), "{ half")
+        assertTrue(openBook(home) {}.reminders.isEmpty())
+        assertEquals(1, Files.list(home).use { all -> all.filter { it.toString().endsWith(".broken") }.count() })
+    }
+
+    @Test
+    fun twoComputersAgree() {
+        val shared = home("shared")
+        val homes = listOf(home("a"), home("b"))
+        val books = homes.map { openBook(it) {} }
+        val settings = homes.map { Settings(it.resolve("settings.properties")).apply { folder = shared } }
+        fun both() = repeat(2) { books.indices.forEach { i -> assertFalse(sync(books[i], settings[i], homes[i]).failed) } }
+        val recording = Files.createFile(homes[1].resolve("1.wav"))
+        val tea = books[0].add("Tee", LocalDateTime.of(2026, 12, 24, 9, 0), null)
+        books[1].add("Kuchen", LocalDateTime.of(2026, 12, 24, 9, 0), "1.wav")
+        both()
+        assertEquals(setOf("Tee", "Kuchen"), books[0].reminders.map { it.sentence }.toSet())
+        assertEquals(setOf("Tee", "Kuchen"), books[1].reminders.map { it.sentence }.toSet())
+        books[0].remove(books[0].reminders.single { it.sentence == "Kuchen" }.id)
+        books[0].update(tea.id) { it.said("Kräutertee", Instant.now()) }
+        both()
+        assertEquals(listOf("Kräutertee"), books[1].reminders.filter { !it.removed }.map { it.sentence })
+        assertFalse(Files.exists(recording))
+        // The device keeps its name, and no recording is in the folder.
+        assertEquals(settings[0].device, Settings(homes[0].resolve("settings.properties")).device)
+        val files = Files.list(shared).use { it.toList() }
+        assertEquals(2, files.size)
+        files.forEach { assertTrue(Notebook.decode(Files.readString(it)).reminders.all { r -> r.recording == null }) }
+        settings[0].folder = folder.resolve("gone")
+        assertTrue(sync(books[0], settings[0], homes[0]).failed)
+    }
+
+    @Test
+    fun rings() {
+        val home = home("a")
+        var strokes = 0
+        val app = App(home, object : Bell() {
+            override fun start() {
+                strokes++
+            }
+
+            override fun stop() = Unit
+        })
+        val rang = java.util.concurrent.CountDownLatch(1)
+        app.screen = object : Screen {
+            override fun changed() = Unit
+            override fun ringing() = rang.countDown()
+        }
+        // Already over when the program starts, as after a night switched off.
+        val tea = app.book.add("Tee", LocalDateTime.now().minusHours(3), null)
+        app.book.update(tea.id) {
+            it.planned("Tee", de.schliweb.ringabell.core.understand("Tee in einer Stunde", it.said).schedule!!, Instant.now())
+        }
+        app.start()
+        assertTrue(rang.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        assertTrue(app.book.reminders.single().waiting)
+        assertNotNull(app.book.reminders.single().wake(Instant.now(), ZoneId.systemDefault()))
+        app.finish(tea.id)
+        assertNotNull(app.book.reminders.single().done)
+        app.end()
+        assertEquals(1, strokes)
+    }
+
+    @Test
+    fun startsWithTheLogin() {
+        assertTrue("<string>/A&amp;B/RingABell</string><string>--hidden</string>" in Autostart.agent("/A&B/RingABell"))
+        assertTrue("Exec=\"/opt/ring a \\\"bell\\\"\" --hidden" in Autostart.entry("/opt/ring a \"bell\""))
+    }
+
+    @Test
+    fun damagedFilesAreRepairedOrReported() {
+        val shared = home("shared")
+        val homes = listOf(home("a"), home("b"))
+        val books = homes.map { openBook(it) {} }
+        val settings = homes.map { Settings(it.resolve("settings.properties")).apply { folder = shared } }
+        fun run(i: Int) = sync(books[i], settings[i], homes[i])
+        books.forEach { it.add("Müll", LocalDateTime.of(2026, 12, 24, 9, 0), null) }
+        repeat(2) { run(0); run(1) }
+        val files = settings.map { shared.resolve("ringabell-${it.device}.json") }
+        val good = files.map { Files.readAllBytes(it) }
+        for (damage in listOf(ByteArray(0), good[0].copyOf(99), byteArrayOf(0, -1, 17), good[0].copyOf().also { it[it.size / 2]++ })) {
+            // Its own is written again.
+            Files.write(files[1], damage)
+            assertFalse(run(1).failed)
+            assertTrue(Files.readAllBytes(files[1]).contentEquals(good[1]))
+            // Another one's is left out, and named if it stays so.
+            Files.write(files[0], damage)
+            assertEquals(SyncState(shared, null, 0), run(1).copy(read = null))
+            Files.setLastModifiedTime(files[0], java.nio.file.attribute.FileTime.from(Instant.now().minusSeconds(700)))
+            assertEquals(files[0].fileName.toString(), run(1).broken)
+            assertEquals(2, books[1].reminders.size)
+            run(0)
+            assertEquals(SyncState(shared, null, 1), run(1).copy(read = null))
+        }
+    }
+
+    /** Everything somebody can do to a reminder, through real files, seen by the other device. */
+    @Test
+    fun everyActionReachesTheOtherDevice() {
+        val shared = home("shared")
+        class Device(name: String) {
+            val home: Path = home(name)
+            val recordings: Path = Files.createDirectories(home.resolve("recordings"))
+            val settings = Settings(home.resolve("settings.properties")).also { it.folder = shared }
+            val book = openBook(home) {}
+            fun sync() = assertEquals(false, sync(book, settings, recordings).failed)
+            fun of(uid: String) = book.reminders.single { it.uid == uid }
+        }
+        val zone = java.time.ZoneId.systemDefault()
+        val said = java.time.LocalDateTime.now()
+        val time = listOf(java.time.LocalTime.of(15, 0))
+        fun on(days: Long) = de.schliweb.ringabell.core.Schedule(de.schliweb.ringabell.core.Days.Once(said.toLocalDate().plusDays(days)), time)
+        val daily = de.schliweb.ringabell.core.Schedule(de.schliweb.ringabell.core.Days.Daily(1, said.toLocalDate()), time)
+        fun now() = java.time.Instant.now()
+        val actions = linkedMapOf<String, (de.schliweb.ringabell.core.Reminder) -> de.schliweb.ringabell.core.Reminder>(
+            "question answered" to { it.planned("Tee", on(2), now()) },
+            "title corrected" to { it.corrected("Kräutertee", it.schedule!!, now(), zone) },
+            "time corrected" to { it.corrected(it.title, on(3), now(), zone) },
+            "put off" to { it.putOff(now(), java.time.Duration.ofMinutes(10)) },
+            "done" to { it.finished(now(), zone) },
+            "planned anew" to { it.corrected(it.title, daily, now(), zone) },
+            "done for today" to { it.finished(now(), zone) },
+            "removed" to { it.removed(now()) },
+        )
+        val a = Device("a")
+        val b = Device("b")
+        val uid = a.book.add("Tee", said, "a.wav").uid
+        a.sync()
+        b.sync()
+        assertEquals("Tee", b.of(uid).sentence)
+        // In turns, so that both directions are used.
+        actions.entries.forEachIndexed { i, (name, action) ->
+            val (here, there) = if (i % 2 == 0) a to b else b to a
+            // It rings there meanwhile: an answer from here has to end that.
+            if (name in setOf("put off", "done", "done for today", "removed")) there.book.update(there.of(uid).id) { it.rang(now()) }
+            here.book.update(here.of(uid).id, action)
+            val expected = de.schliweb.ringabell.core.export(here.book.reminders)
+            here.sync()
+            there.sync()
+            assertEquals(expected, de.schliweb.ringabell.core.export(there.book.reminders), name)
+            assertEquals(false, there.of(uid).waiting, name)
+            // Nothing comes back with the answer of the other one.
+            here.sync()
+            assertEquals(expected, de.schliweb.ringabell.core.export(here.book.reminders), name)
+        }
+    }
+
+    @Test
+    fun knowsTheVolume() {
+        assertEquals(44, Volume.mac("output volume:44, input volume:73, alert volume:100, output muted:false"))
+        assertEquals(0, Volume.mac("output volume:44, input volume:73, alert volume:100, output muted:true"))
+        assertEquals(null, Volume.mac("output volume:missing value, input volume:73, alert volume:100, output muted:missing value"))
+        assertEquals(40, Volume.linux("Volume: 0.40"))
+        assertEquals(0, Volume.linux("Volume: 0.40 [MUTED]"))
+        assertEquals(null, Volume.linux(""))
+    }
+
+    @Test
+    fun showsMarkdown() {
+        assertEquals(
+            "<html><body><h2>Hilfe</h2><p>Tippe auf <b>OK</b> &lt;hier</p><li>eins zwei</li></body></html>",
+            html("# Titel\n\n## Hilfe\n\nTippe auf **OK**\n<hier\n\n- eins\n  zwei\n"),
+        )
+    }
+
+    /** A folder with WAV files named after what is said in them; there is none in the repository. */
+    @Test
+    fun understandsSpeech() {
+        val files = System.getenv("RINGABELL_SPEECH")?.let { Path.of(it).toFile().listFiles { f -> f.extension == "wav" } }
+        assumeTrue(files != null && files.isNotEmpty())
+        val tinyasr = Tinyasr(PROGRAM)
+        for (file in files!!) {
+            val pcm = AudioSystem.getAudioInputStream(
+                AudioFormat(Tinyasr.RATE.toFloat(), 16, 1, true, false), AudioSystem.getAudioInputStream(file),
+            ).use { it.readAllBytes() }
+            val audio = FloatArray(pcm.size / 2) { ((pcm[2 * it + 1].toInt() shl 8) or (pcm[2 * it].toInt() and 0xFF)) / 32768f }
+            val pieces = audio.asSequence().chunked(Tinyasr.RATE / 10) { it.toFloatArray() }
+            assertEquals(file.nameWithoutExtension, tinyasr.listen(pieces, listOf("Tee")) {}.removeSuffix("."))
+        }
+    }
+}

@@ -1,0 +1,42 @@
+# Hilfe
+
+RingABell merkt sich, was du sagst oder tippst, und erinnert dich so lange,
+bis du antwortest. Alles geschieht auf deinem Computer, ohne Internet.
+
+## Eine Erinnerung eingeben
+
+- Klicke auf **Sprechen** und sag, woran du erinnert werden willst und wann.
+  RingABell hört von selbst auf; mit **Fertig** geht es sofort.
+- Oder tippe den Satz in das Feld daneben und drücke die Eingabetaste:
+  *Zahnarzt morgen um 15 Uhr*, *in 20 Minuten Pizza*, *jeden Montag um 7 Uhr
+  früh Tabletten*.
+- Ist etwas unklar, fragt RingABell nach. Solange eine Frage offen ist,
+  klingelt die Erinnerung nicht.
+- Klicke auf eine Erinnerung, um sie zu korrigieren, anzuhören oder zu
+  löschen.
+
+## Wenn es klingelt
+
+- Es klingelt eine Minute lang und danach alle fünf Minuten wieder, bis du auf
+  **Erledigt**, **10 Minuten** oder **1 Stunde** klickst.
+- **Es klingelt nur, solange der Computer läuft und RingABell gestartet ist.**
+  Schläft der Computer oder ist er aus, klingelt es, sobald er wieder an ist
+  und RingABell läuft. Verlass dich für Wichtiges auf dein Handy.
+- Ein Computer hat keine eigene Lautstärke für Wecker. Ist der Ton aus oder
+  sehr leise, warnt dich RingABell in roter Schrift.
+- Schalte im Menü **Beim Anmelden starten** ein, damit du RingABell nicht
+  selbst öffnen musst.
+- Schließt du das Fenster, läuft RingABell weiter. Ein Klick auf die Glocke in
+  der Menüleiste oder im Infobereich öffnet es wieder. Hat dein System keinen
+  Infobereich, wird das Fenster nur verkleinert. **Beenden** steht im Menü.
+
+## Mehrere Geräte
+
+- Wähle im Menü unter **Mehrere Geräte** den Ordner, den auch dein Handy
+  abgleicht, zum Beispiel die Netzwerkfreigabe, die SambaLite benutzt. Sie
+  muss mit dem Computer verbunden sein.
+- Alle Geräte klingeln. **Erledigt** und **Löschen** gelten für alle, sobald
+  der Ordner abgeglichen ist.
+- Ist eine Datei im Ordner beschädigt, wird sie nicht übernommen. Bleibt sie
+  es, sagt RingABell dir, welche. Auf jedem Gerät bleibt alles erhalten.
+- Tonaufnahmen werden nicht abgeglichen.

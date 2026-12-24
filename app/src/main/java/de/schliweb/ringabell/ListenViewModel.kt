@@ -1,0 +1,198 @@
+// Copyright (C) 2026 Christian Kierdorf
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package de.schliweb.ringabell
+
+import android.app.Application
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.net.Uri
+import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import de.schliweb.ringabell.core.Draft
+import de.schliweb.ringabell.core.Pause
+import de.schliweb.ringabell.core.Reminder
+import de.schliweb.ringabell.core.Schedule
+import de.schliweb.ringabell.core.WavFile
+import de.schliweb.ringabell.core.likelyWords
+import de.schliweb.ringabell.core.understand
+import java.io.File
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.consumeAsFlow
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.produceIn
+import kotlinx.coroutines.launch
+
+class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
+    private val recordings = File(app.filesDir, "recordings").apply { mkdirs() }
+    val reminders = app.store.reminders
+
+    var listening by mutableStateOf(false)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var text by mutableStateOf("")
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+
+    /** The reminder spoken last, to be shown. */
+    var latest by mutableStateOf<Int?>(null)
+        private set
+
+    /** Partly answered; without an entry here a draft comes from the sentence. */
+    private val drafts = mutableStateMapOf<Int, Draft>()
+
+    @Volatile
+    private var stop = false
+
+    init {
+        // A failure shows with the first try, which loads again.
+        viewModelScope.launch { runCatching { Speech.prepare(app.assets) } }
+    }
+
+    fun start() {
+        if (busy) return
+        silence()
+        busy = true
+        listening = true
+        stop = false
+        text = ""
+        error = null
+        viewModelScope.launch {
+            val said = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS)
+            val file = File(recordings, "${System.currentTimeMillis()}.wav")
+            var sentence = ""
+            try {
+                val pause = Pause(said)
+                var samples = 0L
+                fun millis() = samples * 1000 / Speech.RATE
+                coroutineScope {
+                    // Records from now on, also while the models are still being loaded.
+                    val audio = microphone(file) { stop }.produceIn(this).consumeAsFlow().onEach {
+                        samples += it.size
+                        if (pause.over(millis())) stop()
+                    }
+                    sentence = Speech.listen(app.assets, audio, likelyWords(reminders.value)) {
+                        text = it
+                        pause.heard(it, millis())
+                    }.text
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("RingABell", "listening failed", e)
+                error = e.message ?: e.toString()
+            }
+            // Also without a word understood: the recording is there to be heard.
+            if (file.length() > WavFile.HEADER) {
+                val id = app.store.add(sentence, said, file.name).id
+                understood(id, understand(sentence, said))
+                latest = id
+            }
+            listening = false
+            busy = false
+        }
+    }
+
+    fun stop() {
+        stop = true
+        listening = false
+    }
+
+    fun draft(reminder: Reminder): Draft = drafts[reminder.id] ?: understand(reminder.sentence, reminder.said)
+
+    /** An answer, or the first understanding; without questions left it is planned. */
+    fun understood(id: Int, draft: Draft) {
+        val schedule = draft.schedule
+        if (schedule == null) {
+            drafts[id] = draft
+        } else {
+            drafts.remove(id)
+            app.store.update(id) { it.planned(draft.title, schedule, Instant.now()) }
+        }
+    }
+
+    /** Typed because nothing was understood: may say the time as well. */
+    fun typed(reminder: Reminder, text: String) {
+        if (reminder.sentence.isNotBlank()) return understood(reminder.id, draft(reminder).withTitle(text))
+        app.store.update(reminder.id) { it.said(text, Instant.now()) }
+        understood(reminder.id, understand(text, reminder.said))
+    }
+
+    fun sync() {
+        viewModelScope.launch { FolderSync.run(app) }
+    }
+
+    fun syncWith(folder: Uri?) {
+        FolderSync.choose(app, folder)
+        sync()
+    }
+
+    fun correct(reminder: Reminder, title: String, schedule: Schedule) {
+        app.store.update(reminder.id) { it.corrected(title.trim(), schedule, Instant.now(), ZoneId.systemDefault()) }
+        // Moved while it rang: be quiet.
+        RingService.refresh(app)
+    }
+
+    /** The reminder whose recording is heard. */
+    var playing by mutableStateOf<Int?>(null)
+        private set
+    private var player: MediaPlayer? = null
+
+    /** Plays the recording, or stops it. */
+    fun play(reminder: Reminder) {
+        val again = playing == reminder.id
+        silence()
+        val name = reminder.recording
+        if (again || busy || name == null) return
+        val new = MediaPlayer()
+        player = new
+        try {
+            new.setAudioAttributes(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
+            )
+            new.setDataSource(File(recordings, name).path)
+            new.setOnCompletionListener { silence() }
+            new.prepare()
+            new.start()
+            playing = reminder.id
+        } catch (e: Exception) {
+            Log.w("RingABell", "recording cannot be played", e)
+            error = app.getString(R.string.no_recording)
+            silence()
+        }
+    }
+
+    private fun silence() {
+        player?.release()
+        player = null
+        playing = null
+    }
+
+    fun finish(reminder: Reminder) = AnswerReceiver.finish(app, reminder.id)
+
+    fun remove(reminder: Reminder) {
+        silence()
+        app.store.remove(reminder.id)
+        drafts.remove(reminder.id)
+        RingService.answered(app)
+        reminder.recording?.let { File(recordings, it).delete() }
+    }
+
+    override fun onCleared() {
+        silence()
+        stop = true
+    }
+}

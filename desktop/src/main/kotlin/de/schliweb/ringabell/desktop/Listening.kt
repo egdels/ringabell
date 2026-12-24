@@ -1,0 +1,124 @@
+// Copyright (C) 2026 Christian Kierdorf
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package de.schliweb.ringabell.desktop
+
+import de.schliweb.ringabell.core.Pause
+import de.schliweb.ringabell.core.WavFile
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
+import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import javax.sound.sampled.AudioFormat
+import javax.sound.sampled.AudioSystem
+
+/** What came of one recording. [recording] is null if there was not even a sound. */
+class Spoken(val sentence: String, val said: LocalDateTime, val recording: String?, val error: String?)
+
+/** Records and understands, like the phone: every piece is on disk before anything tries to understand it. */
+class Listening(private val recordings: Path) {
+    private val speech = Executors.newSingleThreadExecutor { Thread(it, "speech").apply { isDaemon = true } }
+    private var tinyasr: Tinyasr? = null
+
+    @Volatile
+    private var stop = false
+
+    fun stop() {
+        stop = true
+    }
+
+    /** [onText] and [onEnd] come on the speech thread. */
+    fun start(words: List<String>, onText: (String) -> Unit, onEnd: (Spoken) -> Unit) {
+        stop = false
+        val said = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS)
+        val name = "${System.currentTimeMillis()}.wav"
+        val file = recordings.resolve(name)
+        val pieces = LinkedBlockingQueue<FloatArray>()
+        var loudest = 0f
+        var failure: Throwable? = null
+        val microphone = Thread({
+            try {
+                record(file) { piece ->
+                    loudest = maxOf(loudest, piece.maxOf { kotlin.math.abs(it) })
+                    pieces.put(piece)
+                }
+            } catch (e: Exception) {
+                failure = e
+            } finally {
+                pieces.put(END)
+            }
+        }, "microphone")
+        microphone.start()
+        speech.execute {
+            var sentence = ""
+            var broken: Throwable? = null
+            try {
+                val pause = Pause(said)
+                var samples = 0L
+                fun millis() = samples * 1000 / Tinyasr.RATE
+                val audio = generateSequence { pieces.take().takeIf { it !== END } }.onEach {
+                    samples += it.size
+                    if (pause.over(millis())) stop()
+                }
+                val recogniser = tinyasr ?: Tinyasr(PROGRAM).also { tinyasr = it }
+                sentence = recogniser.listen(audio, words) {
+                    onText(it)
+                    pause.heard(it, millis())
+                }
+            } catch (e: Throwable) {
+                // Also a library that does not fit this computer: what is recorded is kept.
+                e.printStackTrace()
+                broken = e
+                stop()
+            }
+            microphone.join()
+            val recorded = Files.exists(file) && Files.size(file) > WavFile.HEADER
+            // A computer that does not allow the microphone gives nothing but zeros.
+            val silent = recorded && loudest == 0f
+            if (silent || !recorded) Files.deleteIfExists(file)
+            val problem = failure ?: broken
+            onEnd(
+                Spoken(
+                    sentence, said, name.takeIf { recorded && !silent },
+                    when {
+                        problem != null -> problem.message ?: problem.toString()
+                        silent -> "Vom Mikrofon kommt nichts. Ist es angeschlossen und für RingABell erlaubt?"
+                        else -> null
+                    },
+                ),
+            )
+        }
+    }
+
+    private fun record(file: Path, onPiece: (FloatArray) -> Unit) {
+        val line = try {
+            AudioSystem.getTargetDataLine(AudioFormat(Tinyasr.RATE.toFloat(), 16, 1, true, false))
+        } catch (e: IllegalArgumentException) {
+            throw IllegalStateException("Kein Mikrofon gefunden.", e)
+        }
+        try {
+            line.open()
+            line.start()
+            WavFile(file.toFile(), Tinyasr.RATE).use { wav ->
+                val bytes = ByteArray(Tinyasr.RATE / 10 * 2)
+                while (!stop) {
+                    val read = line.read(bytes, 0, bytes.size)
+                    if (read <= 0) break
+                    val piece = FloatArray(read / 2) {
+                        ((bytes[2 * it + 1].toInt() shl 8) or (bytes[2 * it].toInt() and 0xFF)) / 32768f
+                    }
+                    wav.add(piece)
+                    onPiece(piece)
+                }
+            }
+        } finally {
+            line.close()
+        }
+    }
+
+    private companion object {
+        val END = FloatArray(0)
+    }
+}

@@ -1,0 +1,229 @@
+// Copyright (C) 2026 Christian Kierdorf
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package de.schliweb.ringabell.desktop
+
+import de.schliweb.ringabell.core.Days
+import de.schliweb.ringabell.core.Reminder
+import java.awt.BorderLayout
+import java.awt.Component
+import java.awt.Desktop
+import java.awt.Dimension
+import java.awt.event.KeyEvent
+import java.nio.file.Files
+import java.text.ParseException
+import java.time.LocalDateTime
+import javax.swing.JButton
+import javax.swing.JComponent
+import javax.swing.JDialog
+import javax.swing.JEditorPane
+import javax.swing.JFileChooser
+import javax.swing.JFrame
+import javax.swing.JPanel
+import javax.swing.JScrollPane
+import javax.swing.JTextField
+import javax.swing.KeyStroke
+import javax.swing.event.HyperlinkEvent
+
+/** A small window that asks something: a heading, its parts, what is wrong with them, and buttons. */
+class Sheet(owner: JFrame, title: String) : JDialog(owner, title, true) {
+    private val all = JPanel(Stack(gap = 14, width = 400))
+    private val problem = words("", colour = colours.error)
+
+    init {
+        all.border = space(16, 24, 20)
+        all.add(heading(title))
+        contentPane.add(all, BorderLayout.CENTER)
+        isResizable = false
+        defaultCloseOperation = DISPOSE_ON_CLOSE
+        rootPane.putClientProperty("apple.awt.transparentTitleBar", true)
+        rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
+        rootPane.registerKeyboardAction(
+            { dispose() }, KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW,
+        )
+    }
+
+    fun part(part: Component) {
+        all.add(part)
+    }
+
+    fun part(name: String, part: Component) = part(column(4).apply {
+        add(caption(name))
+        add(part)
+    })
+
+    /** The last one is what Enter does. */
+    fun buttons(vararg buttons: JButton) {
+        problem.isVisible = false
+        all.add(problem)
+        all.add(row(*buttons, end = true))
+        rootPane.defaultButton = buttons.last()
+    }
+
+    fun wrong(text: String) {
+        problem.text = text
+        problem.isVisible = true
+        pack()
+    }
+
+    fun open() {
+        pack()
+        setLocationRelativeTo(owner)
+        isVisible = true
+    }
+}
+
+/** The title, the day unless it repeats, and the times. */
+fun correct(owner: JFrame, app: App, reminder: Reminder) {
+    val sheet = correction(owner, app, reminder) ?: return
+    sheet.open()
+}
+
+internal fun correction(owner: JFrame, app: App, reminder: Reminder): Sheet? {
+    val schedule = reminder.schedule ?: return null
+    val title = JTextField(reminder.title)
+    val day = (schedule.days as? Days.Once)?.let { DayField(it.date) }
+    val times = schedule.times.map(::TimeField)
+    val sheet = Sheet(owner, "Korrigieren")
+    sheet.part("Woran", title)
+    day?.let { sheet.part("Tag", it.view) }
+    sheet.part(if (times.size == 1) "Uhrzeit" else "Uhrzeiten", row(*times.map { it.view }.toTypedArray()))
+    if (day == null) {
+        sheet.part(caption("Die Wiederholung lässt sich hier nicht ändern. Gib sie dafür neu ein und lösche diese."))
+    }
+    fun save() {
+        val new = try {
+            schedule.copy(
+                days = day?.let { Days.Once(it.read()) } ?: schedule.days,
+                // An untouched time keeps its seconds ("in 20 Minuten").
+                times = times.mapIndexed { i, field ->
+                    val old = schedule.times[i]
+                    field.read().let { if (it == old.withSecond(0).withNano(0)) old else it }
+                }.distinct().sorted(),
+            )
+        } catch (_: ParseException) {
+            return sheet.wrong("Das ist kein Tag oder keine Uhrzeit.")
+        }
+        when {
+            title.text.isBlank() -> sheet.wrong("Woran soll ich dich erinnern?")
+            new != schedule && new.next(LocalDateTime.now()) == null -> sheet.wrong("Dieser Zeitpunkt ist schon vorbei.")
+            else -> {
+                sheet.dispose()
+                app.correct(reminder.id, title.text, new)
+            }
+        }
+    }
+    sheet.buttons(button("Abbrechen") { sheet.dispose() }, button("Speichern") { save() })
+    return sheet
+}
+
+fun remove(owner: JFrame, app: App, reminder: Reminder) {
+    val sheet = Sheet(owner, "Erinnerung löschen?")
+    sheet.part(words(reminder.title.ifBlank { reminder.sentence.ifBlank { "Aufnahme ohne Text" } }))
+    sheet.buttons(
+        button("Löschen") {
+            sheet.dispose()
+            app.remove(reminder)
+        },
+        button("Abbrechen") { sheet.dispose() },
+    )
+    sheet.open()
+}
+
+fun devices(owner: JFrame, app: App) = deviceSheet(owner, app).open()
+
+internal fun deviceSheet(owner: JFrame, app: App): Sheet {
+    val sync = app.sync
+    val sheet = Sheet(owner, "Mehrere Geräte")
+    sheet.part(words("Wähle den Ordner, den deine anderen Geräte abgleichen. Deine Erinnerungen liegen dort lesbar als Datei."))
+    sheet.part("Ordner", words(sync.folder?.toString() ?: "Keiner gewählt"))
+    when {
+        sync.folder == null -> Unit
+        sync.failed -> sheet.part(notice("Nicht erreichbar. Die Erinnerungen klingeln weiter, werden aber nicht abgeglichen.", colours.error))
+        sync.read != null -> sheet.part(caption("Zuletzt gelesen: ${sync.read.format(TIME)} Uhr · andere Geräte: ${sync.others}"))
+    }
+    sync.broken?.let { sheet.part(broken(it)) }
+    val buttons = listOfNotNull(
+        button("Schließen") { sheet.dispose() },
+        button("Nicht mehr abgleichen") {
+            sheet.dispose()
+            app.share(null)
+        }.takeIf { sync.folder != null },
+        button("Ordner wählen") {
+            sheet.dispose()
+            val chooser = JFileChooser(sync.folder?.toFile())
+            chooser.fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+            if (chooser.showDialog(owner, "Diesen Ordner") == JFileChooser.APPROVE_OPTION) {
+                app.share(chooser.selectedFile.toPath())
+            }
+        },
+    )
+    sheet.buttons(*buttons.toTypedArray())
+    return sheet
+}
+
+/** One of the texts beside the program. */
+fun page(owner: JFrame, title: String, vararg files: String) {
+    val pane = JEditorPane("text/html", html(files.joinToString("\n") { Files.readString(PROGRAM.resolve(it)) }))
+    pane.isEditable = false
+    pane.background = colours.screen
+    pane.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, true)
+    pane.border = space(8, 24, 24)
+    pane.caretPosition = 0
+    pane.addHyperlinkListener {
+        if (it.eventType == HyperlinkEvent.EventType.ACTIVATED && Desktop.isDesktopSupported()) {
+            Desktop.getDesktop().browse(it.url.toURI())
+        }
+    }
+    JDialog(owner, title, false).apply {
+        add(JScrollPane(pane), BorderLayout.CENTER)
+        rootPane.putClientProperty("apple.awt.transparentTitleBar", true)
+        size = Dimension(560, 640)
+        setLocationRelativeTo(owner)
+        isVisible = true
+    }
+}
+
+/** The Markdown that these files use; the same as in PageDialog on the phone. */
+fun html(markdown: String): String {
+    fun inline(text: String) = text.replace("&", "&amp;").replace("<", "&lt;")
+        .replace(Regex("https://[^\\s,;)]*[^\\s,;).]")) { "<a href='${it.value}'>${it.value}</a>" }
+        .replace(Regex("`([^`]+)`"), "<code>$1</code>")
+        .replace(Regex("\\*\\*([^*]+)\\*\\*"), "<b>$1</b>").replace(Regex("\\*([^*]+)\\*"), "<i>$1</i>")
+    val out = StringBuilder("<html><body>")
+    val block = StringBuilder()
+    var tag = "p"
+    var verbatim = false
+    fun flush() {
+        if (block.isNotEmpty()) out.append("<$tag>").append(inline(block.toString())).append("</$tag>")
+        block.clear()
+        tag = "p"
+    }
+    for (line in markdown.lines()) {
+        when {
+            line.trimEnd() == "```" -> {
+                flush()
+                verbatim = !verbatim
+                out.append(if (verbatim) "<pre>" else "</pre>")
+            }
+            verbatim -> out.append(line.replace("&", "&amp;").replace("<", "&lt;")).append('\n')
+            line.isBlank() -> flush()
+            line.startsWith("# ") -> flush()
+            line.startsWith("## ") -> {
+                flush()
+                out.append("<h2>").append(inline(line.drop(3))).append("</h2>")
+            }
+            line.startsWith("- ") -> {
+                flush()
+                tag = "li"
+                block.append(line.drop(2))
+            }
+            else -> {
+                if (block.isNotEmpty()) block.append(' ')
+                block.append(line.trim())
+            }
+        }
+    }
+    flush()
+    return out.append("</body></html>").toString()
+}

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 Christian Kierdorf
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="app_name" translatable="false">RingABell</string>
+    <string name="speak">Sprechen</string>
+    <string name="stop">Fertig</string>
+    <string name="microphone_refused">Ohne Mikrofon kann RingABell nicht zuhören.</string>
+    <string name="nothing_understood">Nichts verstanden, die Aufnahme ist gespeichert.</string>
+    <string name="failed">Fehler: %1$s</string>
+    <string name="repeats">wiederholt sich</string>
+    <string name="ask_what">Woran soll ich dich erinnern?</string>
+    <string name="ask_day">An welchem Tag?</string>
+    <string name="ask_time">Um wie viel Uhr?</string>
+    <string name="ask_time_part">Um wie viel Uhr %1$s?</string>
+    <string name="ask_half">Welche Uhrzeit meinst du?</string>
+    <string name="pick_day">Tag wählen</string>
+    <string name="pick_time">Uhrzeit wählen</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="morning">morgens</string>
+    <string name="forenoon">vormittags</string>
+    <string name="noon">mittags</string>
+    <string name="afternoon">nachmittags</string>
+    <string name="evening">abends</string>
+    <string name="night">nachts</string>
+    <string name="done">Erledigt</string>
+    <string name="later_10">10 Minuten</string>
+    <string name="later_60">1 Stunde</string>
+    <string name="heard">Gehört: %1$s</string>
+    <string name="remove">Löschen</string>
+    <string name="remove_question">Erinnerung löschen?</string>
+    <string name="change">Ändern</string>
+    <string name="channel">Erinnerungen</string>
+    <string name="channel_loud">Erinnerungen (Ersatzton)</string>
+    <string name="no_notifications">Mitteilungen sind aus. Erinnerungen sind dann kaum zu sehen.</string>
+    <string name="no_full_screen">Erinnerungen dürfen nicht über dem Sperrbildschirm erscheinen.</string>
+    <string name="no_exact_alarms">Genaue Alarme sind nicht erlaubt. Erinnerungen können zu spät kommen.</string>
+    <string name="no_volume">Die Lautstärke für Wecker steht auf null. Erinnerungen sind nicht zu hören.</string>
+    <string name="sync_title">Mehrere Geräte</string>
+    <string name="sync_explained">Wähle auf jedem Gerät einen Ordner, den eine andere App wie SambaLite abgleicht. Deine Erinnerungen liegen dort lesbar als Datei.</string>
+    <string name="sync_folder">Ordner: %1$s</string>
+    <string name="sync_state">Zuletzt gelesen: %1$s Uhr, andere Geräte: %2$d</string>
+    <string name="sync_failed">Der Ordner ist nicht erreichbar. Die Erinnerungen klingeln weiter, werden aber nicht abgeglichen.</string>
+    <string name="sync_broken">Die Datei %1$s im gemeinsamen Ordner ist beschädigt. Die Änderungen ihres Geräts fehlen hier. Lösche sie im Ordner, dann schreibt ihr Gerät sie neu.</string>
+    <string name="sync_choose">Ordner wählen</string>
+    <string name="sync_stop">Nicht mehr abgleichen</string>
+    <string name="menu">Menü</string>
+    <string name="menu_help">Hilfe</string>
+    <string name="menu_privacy">Datenschutzerklärung</string>
+    <string name="menu_licenses">Lizenzhinweise</string>
+    <string name="close">Schließen</string>
+    <string name="correct">Korrigieren</string>
+    <string name="save">Speichern</string>
+    <string name="over">Dieser Zeitpunkt ist schon vorbei.</string>
+    <string name="repeats_fixed">An welchen Tagen sie sich wiederholt, lässt sich hier nicht ändern. Sprich sie dafür neu und lösche diese.</string>
+    <string name="play">Anhören</string>
+    <string name="stop_playing">Anhalten</string>
+    <string name="no_recording">Die Aufnahme lässt sich nicht abspielen.</string>
+    <string name="add_widget">Auf den Startbildschirm</string>
+    <string name="widget_description">Einmal tippen und eine Erinnerung sprechen</string>
+    <string name="section_asks">Offene Fragen</string>
+    <string name="section_now">Jetzt</string>
+    <string name="section_today">Heute · %1$s</string>
+    <string name="section_tomorrow">Morgen · %1$s</string>
+    <string name="section_later">Später</string>
+    <string name="section_done">Erledigt (%1$d) · anzeigen</string>
+    <string name="section_done_open">Erledigt (%1$d) · ausblenden</string>
+    <string name="nothing_today">Nichts mehr</string>
+    <string name="nothing_tomorrow">Nichts geplant</string>
+    <string name="again">wieder</string>
+    <string name="day_time">%1$s, %2$s Uhr</string>
+    <string name="field_what">Woran</string>
+    <string name="field_day">Tag</string>
+    <string name="field_time">Uhrzeit</string>
+    <string name="put_off">verschoben</string>
+</resources>

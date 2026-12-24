@@ -1,0 +1,166 @@
+// Copyright (C) 2026 Christian Kierdorf
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package de.schliweb.ringabell.core
+
+import java.time.DayOfWeek
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.Json
+
+/** One thing not to forget, from the spoken sentence until it is done. */
+@Serializable
+data class Reminder(
+    /** On this device only. */
+    val id: Int = 0,
+    /** As recognised; empty if nothing was understood. */
+    val sentence: String,
+    @Serializable(DateTimeText::class) val said: LocalDateTime,
+    /** File name of the recording, on this device only. */
+    val recording: String? = null,
+    val title: String = "",
+    /** Null: there are still questions to answer. */
+    @Serializable(ScheduleText::class) val schedule: Schedule? = null,
+    /** What it rings for next, or is ringing for now. */
+    @Serializable(DateTimeText::class) val due: LocalDateTime? = null,
+    /** Put off until then. An instant, so that no change of the clocks stretches it. */
+    @Serializable(InstantText::class) val later: Instant? = null,
+    /** It rang on this device, and nobody has answered yet. */
+    val waiting: Boolean = false,
+    /** While [waiting]: when this device rings again. */
+    @Serializable(InstantText::class) val again: Instant? = null,
+    @Serializable(DateTimeText::class) val done: LocalDateTime? = null,
+    /** The same on all devices. */
+    val uid: String = "",
+    /** When somebody last gave it its title. */
+    @Serializable(InstantText::class) val named: Instant = Instant.EPOCH,
+    /** When somebody last said when it rings. */
+    @Serializable(InstantText::class) val edited: Instant = Instant.EPOCH,
+    /** When somebody last answered it. */
+    @Serializable(InstantText::class) val answered: Instant = Instant.EPOCH,
+    /** Kept as a mark, or another device would bring it back. */
+    val removed: Boolean = false,
+) {
+    fun planned(title: String, schedule: Schedule, now: Instant) = copy(
+        title = title, schedule = schedule, due = schedule.next(said),
+        later = null, waiting = false, again = null, done = null, edited = after(edited, now), named = after(named, now),
+    )
+
+    /** Changed by hand. Only another time starts it anew, and then from now on. */
+    fun corrected(title: String, schedule: Schedule, now: Instant, zone: ZoneId): Reminder {
+        val renamed = if (title == this.title) this else copy(title = title, named = after(named, now))
+        if (schedule == this.schedule) return renamed
+        return renamed.copy(
+            schedule = schedule, due = schedule.next(LocalDateTime.ofInstant(now, zone)),
+            later = null, waiting = false, again = null, done = null, edited = after(edited, now),
+        )
+    }
+
+    fun said(sentence: String, now: Instant) = copy(sentence = sentence, edited = after(edited, now))
+
+    /** When to ring next; null if it is done or not planned yet. */
+    fun wake(now: Instant, zone: ZoneId): Instant? = when {
+        removed || done != null || due == null -> null
+        // The clock was set back: do not wait for it to catch up.
+        waiting -> minOf(again ?: now, now + AGAIN)
+        else -> later ?: due.atZone(zone).toInstant()
+    }
+
+    fun rang(now: Instant) = copy(waiting = true, again = now + AGAIN)
+
+    fun putOff(now: Instant, delay: Duration) =
+        copy(waiting = false, again = null, later = now + delay, answered = after(answered, now))
+
+    /** Done for this time; what passed meanwhile is done with it. */
+    fun finished(now: Instant, zone: ZoneId): Reminder {
+        val wall = LocalDateTime.ofInstant(now, zone)
+        val next = if (due == null) null else schedule?.next(maxOf(wall, due))
+        return copy(
+            due = next, later = null, waiting = false, again = null,
+            done = if (next == null) wall else null, answered = after(answered, now),
+        )
+    }
+
+    /** Nothing of what was said stays. */
+    fun removed(now: Instant) =
+        Reminder(id = id, sentence = "", said = said, uid = uid, edited = after(edited, now), removed = true)
+
+    companion object {
+        /** From one ringing to the next while nobody answers. */
+        val AGAIN: Duration = Duration.ofMinutes(5)
+
+        /** Later than what it replaces, also if a clock is wrong. */
+        private fun after(last: Instant, now: Instant): Instant = maxOf(now, last.plusMillis(1))
+    }
+}
+
+/** The file with all reminders. */
+@Serializable
+data class Notebook(val version: Int = 1, val reminders: List<Reminder> = emptyList()) {
+    fun encode(): String = JSON.encodeToString(serializer(), this)
+
+    companion object {
+        private val JSON = Json { ignoreUnknownKeys = true }
+
+        /** @throws IllegalArgumentException if [text] is not a notebook */
+        fun decode(text: String): Notebook = JSON.decodeFromString(serializer(), text).also {
+            require(it.version <= 1) { "written by a newer RingABell" }
+        }
+    }
+}
+
+internal open class TextSerializer<T>(name: String, private val parse: (String) -> T, private val print: (T) -> String) :
+    KSerializer<T> {
+    override val descriptor = PrimitiveSerialDescriptor("de.schliweb.ringabell.$name", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: T) = encoder.encodeString(print(value))
+    override fun deserialize(decoder: Decoder): T = decoder.decodeString().let {
+        try {
+            parse(it)
+        } catch (e: RuntimeException) {
+            throw IllegalArgumentException("not a ${descriptor.serialName}: $it", e)
+        }
+    }
+}
+
+internal object DateTimeText : TextSerializer<LocalDateTime>("DateTime", LocalDateTime::parse, LocalDateTime::toString)
+internal object InstantText : TextSerializer<Instant>("Instant", Instant::parse, Instant::toString)
+
+/** "weekly 2 MONDAY,FRIDAY 2026-12-28 at 09:00,15:00" */
+internal object ScheduleText : TextSerializer<Schedule>("Schedule", ::parseSchedule, ::printSchedule)
+
+private fun printSchedule(schedule: Schedule): String {
+    val days = when (val days = schedule.days) {
+        is Days.Once -> "once ${days.date}"
+        is Days.Daily -> "daily ${days.every} ${days.from}"
+        is Days.Weekly -> "weekly ${days.every} ${days.on.sorted().joinToString(",")} ${days.from}"
+        is Days.Monthly -> "monthly ${days.day}"
+        is Days.Yearly -> "yearly ${days.month} ${days.day}"
+    }
+    return "$days at ${schedule.times.joinToString(",")}"
+}
+
+private fun parseSchedule(text: String): Schedule {
+    val (daysText, times) = text.split(" at ")
+    val words = daysText.split(' ')
+    val days = when (words[0]) {
+        "once" -> Days.Once(LocalDate.parse(words[1]))
+        "daily" -> Days.Daily(words[1].toInt(), LocalDate.parse(words[2]))
+        "weekly" -> Days.Weekly(
+            words[2].split(',').map(DayOfWeek::valueOf).toSet(), words[1].toInt(), LocalDate.parse(words[3]),
+        )
+        "monthly" -> Days.Monthly(words[1].toInt())
+        "yearly" -> Days.Yearly(words[1].toInt(), words[2].toInt())
+        else -> throw IllegalArgumentException(words[0])
+    }
+    return Schedule(days, times.split(',').map(LocalTime::parse))
+}

@@ -1,0 +1,82 @@
+# Datenschutzerklärung
+
+*RingABell für Android, macOS und Linux. Gültig ab 24. Dezember 2026. Die App zeigt diesen
+Text im Menü unter Datenschutzerklärung.*
+
+## Wer verantwortlich ist
+
+RingABell ist freie Software, entwickelt und veröffentlicht von Christian
+Kierdorf als privates, nicht kommerzielles Projekt. Fragen zu dieser
+Erklärung beantwortet christian.kierdorf@schliweb.de.
+
+## Kurz gesagt
+
+RingABell übermittelt, verkauft und teilt keine persönlichen Daten. Es gibt
+kein Konto, keine Statistik, keine Absturzberichte, keine Werbung und keine
+Nachverfolgung. Auf dem Handy hat die App keine Internet-Berechtigung und
+kann deshalb selbst nichts ins Netz senden; auf dem Computer baut sie keine
+Verbindungen ins Netz auf. Auch die Spracherkennung läuft vollständig
+auf deinem Gerät.
+
+## Was die App auf deinem Gerät speichert
+
+- **Tonaufnahmen**: was das Mikrofon aufnimmt, nachdem du auf **Sprechen**
+  getippt hast, in der App oder auf dem Startbildschirm. Die Aufnahme endet
+  mit **Fertig** oder von selbst, wenn du nichts mehr sagst. Sie bleibt, damit auch dann nichts verloren geht, wenn die App dich nicht
+  versteht. Zu anderen Zeiten hört sie nicht zu.
+- **Erinnerungen**: der erkannte Text, Tag und Uhrzeit, wann du ihn
+  gesprochen hast und ob er erledigt ist. Dieser Text liegt in einem
+  Speicherbereich der App, der schon nach einem Neustart und vor dem ersten
+  Entsperren lesbar ist, damit die Alarme dann funktionieren.
+- **Einstellungen für mehrere Geräte**: der gewählte Ordner und eine
+  zufällige Kennung dieses Geräts.
+
+Andere Apps haben darauf keinen Zugriff. Die Daten sind von der
+Datensicherung und der Geräteübertragung von Android ausgenommen.
+
+## Was andere sehen können
+
+- **Auf dem Sperrbildschirm**: Wenn eine Erinnerung klingelt, erscheint ihr
+  Text auch bei gesperrtem Gerät.
+- **Im Ordner für mehrere Geräte**: Nur wenn du einen solchen Ordner
+  wählst, legt die App dort eine Datei mit allen Erinnerungen ab, auch mit
+  den erledigten, und liest die Dateien deiner anderen Geräte. Sie ist nicht
+  verschlüsselt: Wer den Ordner lesen kann, kann auch die Erinnerungen
+  lesen. Tonaufnahmen sind nicht darin. Den Ordner überträgt nicht
+  RingABell, sondern die App, die du dafür eingerichtet hast; für sie gilt
+  deren Datenschutzerklärung.
+
+## Berechtigungen
+
+- **Mikrofon**: um deine Erinnerung aufzunehmen.
+- **Mitteilungen**, **Vollbildanzeige** und **Vibration**: um dich zu
+  erinnern, auch über dem Sperrbildschirm.
+- **Genaue Alarme**, **Start nach dem Einschalten**, **Dienst im
+  Vordergrund** und **Aktiv bleiben**: damit es pünktlich und lange genug
+  klingelt.
+
+## Löschen
+
+- **Löschen** an einer Erinnerung entfernt ihren Text und ihre Aufnahme.
+  Zurück bleiben eine zufällige Kennung und die Zeitpunkte, zu denen du sie
+  gesprochen und gelöscht hast, damit ein anderes Gerät sie nicht
+  wiederbringt.
+- Erledigte Erinnerungen bleiben samt Aufnahme, bis du sie löschst.
+- Wenn du die App deinstallierst, verschwindet alles, was sie auf dem Gerät
+  gespeichert hat. Dateien im Ordner für mehrere Geräte bleiben; lösche sie
+  dort selbst.
+
+## Auf dem Computer
+
+- RingABell speichert dasselbe wie auf dem Handy in deinem Benutzerordner:
+  unter macOS in `~/Library/Application Support/RingABell`, unter Linux in
+  `~/.local/share/ringabell`. Programme, die du startest, und deine
+  Datensicherung können diese Dateien lesen.
+- Schaltest du **Beim Anmelden starten** ein, legt RingABell dafür eine
+  kleine Datei in deinem Benutzerordner an.
+- Löschst du das Programm, bleiben diese Dateien; lösche den Ordner selbst.
+
+## Änderungen
+
+Diese Erklärung ändert sich nur, wenn sich das Verhalten der App ändert. Dann
+ändert sich auch das Datum oben.

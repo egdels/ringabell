@@ -1,0 +1,9 @@
+.gradle/
+.idea/
+.kotlin/
+build/
+.cxx/
+local.properties
+.DS_Store
+# Recordings for the on-device test, made locally.
+app/src/androidTest/assets/
