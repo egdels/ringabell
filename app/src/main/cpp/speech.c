@@ -80,11 +80,20 @@ JNI(jlong, load)(JNIEnv *env, jobject self, jobject assets, jstring asr_name, js
     return (jlong)models;
 }
 
-JNI(jlong, open)(JNIEnv *env, jobject self, jlong models, jbyteArray words) {
+JNI(void, free)(JNIEnv *env, jobject self, jlong models) {
+    (void)env;
+    (void)self;
+    tinyasr_free((tinyasr_models *)models);
+}
+
+JNI(jlong, open)(JNIEnv *env, jobject self, jlong models, jstring language, jbyteArray words) {
     (void)self;
     char err[512] = "";
+    const char *code = (*env)->GetStringUTFChars(env, language, NULL);
+    if (!code) return 0;
     tinyasr_session *session =
-        tinyasr_session_new((const tinyasr_models *)models, "de", NULL, 0, 0, err, sizeof err);
+        tinyasr_session_new((const tinyasr_models *)models, code, NULL, 0, 0, err, sizeof err);
+    (*env)->ReleaseStringUTFChars(env, language, code);
     if (!session) {
         throw_state(env, err);
         return 0;

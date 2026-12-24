@@ -17,9 +17,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Date
-import java.util.Locale
 import javax.swing.BorderFactory
 import javax.swing.JButton
 import javax.swing.JPanel
@@ -28,9 +26,6 @@ import javax.swing.JTextArea
 import javax.swing.SpinnerDateModel
 import javax.swing.UIManager
 import javax.swing.border.Border
-
-val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", Locale.GERMAN)
-val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMAN)
 
 /**
  * Parts below each other, all as wide as there is room. Text that wraps knows its height only when it
@@ -189,8 +184,12 @@ fun caption(text: String) = words(text, size = -2f, colour = colours.muted)
 
 /** About [SyncState.broken]. */
 fun broken(file: String) = notice(
-    "Die Datei $file im gemeinsamen Ordner ist beschädigt. Die Änderungen ihres Geräts fehlen hier. " +
-        "Lösche sie im Ordner, dann schreibt ihr Gerät sie neu.",
+    say(
+        "Die Datei $file im gemeinsamen Ordner ist beschädigt. Die Änderungen ihres Geräts fehlen hier. " +
+            "Lösche sie im Ordner, dann schreibt ihr Gerät sie neu.",
+        "The file $file in the shared folder is damaged. The changes of its device are missing here. " +
+            "Delete it in the folder, then its device writes it again.",
+    ),
     colours.error,
 )
 
@@ -220,7 +219,7 @@ private fun JSpinner.read(): LocalDateTime {
 }
 
 class DayField(start: LocalDate) {
-    val view = spinner(start.atTime(12, 0), "EEE, d. MMMM yyyy")
+    val view = spinner(start.atTime(12, 0), formats.dayFieldPattern)
 
     /** @throws java.text.ParseException if it is no day */
     fun read(): LocalDate = view.read().toLocalDate()
@@ -228,7 +227,7 @@ class DayField(start: LocalDate) {
 
 class TimeField(start: LocalTime) {
     // Any day on which no clock is changed.
-    val view = spinner(LocalDate.of(2026, 1, 15).atTime(start), "HH:mm")
+    val view = spinner(LocalDate.of(2026, 1, 15).atTime(start), formats.timePattern)
 
     /** @throws java.text.ParseException if it is no time */
     fun read(): LocalTime = view.read().toLocalTime().withSecond(0).withNano(0)

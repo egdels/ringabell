@@ -1,15 +1,15 @@
 # RingABell
 
 Say what you must not forget, and RingABell rings until you say that it is done. For Android, macOS
-and Linux. Everything happens on your device: no account, no cloud, no network access. The app and
-its texts are in German, and it understands German. GPL-3.0-or-later.
+and Linux. Everything happens on your device: no account, no cloud, no network access. It speaks and
+understands English and German. GPL-3.0-or-later.
 
-> *„Zahnarzt morgen um 15 Uhr“ · „in 20 Minuten Pizza“ · „jeden Montag um 7 Uhr früh Tabletten“*
+> *"Dentist tomorrow at 3 pm" · "pizza in 20 minutes" · "jeden Montag um 7 Uhr früh Tabletten"*
 
-- **It never guesses.** If the day or the time is missing or unclear, for instance whether "um 7" is
+- **It never guesses.** If the day or the time is missing or unclear, for instance whether "at 7" is
   in the morning or in the evening, it asks.
 - **It does not give up.** It rings for a minute, and again every five minutes, until you choose
-  "Erledigt", "10 Minuten" or "1 Stunde".
+  "Done", "10 minutes" or "1 hour".
 - **It loses nothing.** The recording is kept, also if nothing was understood, and you always see
   what was heard. Words that you correct are recognised better the next time.
 - **Several devices** can share their reminders through a folder that another program keeps equal,
@@ -17,7 +17,8 @@ its texts are in German, and it understands German. GPL-3.0-or-later.
   corrected or deleted on one is so on the others, as soon as the folder has been synchronised. The
   files in that folder are not encrypted.
 
-The speech recognition is [tinyasr](https://github.com/dkaraush/tinyasr) with its model for German.
+The speech recognition is [tinyasr](https://github.com/dkaraush/tinyasr) with its models for English and
+German. English has only been tried with computer voices so far.
 
 **Please note:** This is an early version, and there are no downloads yet. It was written with the
 help of an AI (Claude), and nobody but the author and the AI has reviewed the code. It has been
@@ -42,11 +43,11 @@ NDK 28.0.13004108 and [cargo-ndk](https://github.com/bbqsrc/cargo-ndk).
 
 ## Parts
 
-- `core`: understands German days and times, decides when it rings, and merges the reminders of
+- `core`: understands English and German days and times, decides when it rings, and merges the reminders of
   several devices. Plain Kotlin, used by both programs.
 - `app`: the Android app, with Jetpack Compose.
 - `desktop`: the program for macOS and Linux, with Swing and FlatLaf.
 
-What is stored where is in the [privacy policy](PRIVACY.de.md) (German), how to use it in the help
-for [Android](help/HELP.de.md) and for [the desktop](help/HELP-desktop.de.md) (German), and what
+What is stored where is in the [privacy policy](PRIVACY.en.md), how to use it in the help for
+[Android](help/HELP.en.md) and for [the desktop](help/HELP-desktop.en.md), and what
 others have contributed in the [open-source licenses](OPEN-SOURCE-LICENSES.md).

@@ -125,13 +125,10 @@ abstract class UnpackModelsTask : DefaultTask() {
 
 /** The texts of the menu are written once, in the repository's root; the GPL is appended to the licenses. */
 abstract class CopyDocumentsTask : DefaultTask() {
-    @get:InputFile
-    @get:PathSensitive(PathSensitivity.NONE)
-    abstract val help: RegularFileProperty
-
-    @get:InputFile
-    @get:PathSensitive(PathSensitivity.NONE)
-    abstract val privacy: RegularFileProperty
+    /** One of each for every language, named after it. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val texts: ConfigurableFileCollection
 
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -148,8 +145,7 @@ abstract class CopyDocumentsTask : DefaultTask() {
     fun copy() {
         val target = outputDirectory.get().asFile.resolve("docs")
         target.mkdirs()
-        help.get().asFile.copyTo(target.resolve("HELP.md"), overwrite = true)
-        privacy.get().asFile.copyTo(target.resolve("PRIVACY.md"), overwrite = true)
+        texts.forEach { it.copyTo(target.resolve(it.name), overwrite = true) }
         target.resolve("LICENSES.md").writeText(
             licenses.get().asFile.readText() +
                 "\n## GNU General Public License, version 3\n\n```\n${gpl.get().asFile.readText()}```\n",
@@ -161,14 +157,13 @@ androidComponents {
     onVariants { variant ->
         val documents =
             tasks.register<CopyDocumentsTask>("copyDocuments${variant.name.replaceFirstChar { it.uppercase() }}") {
-                help = rootDir.resolve("help/HELP.de.md")
-                privacy = rootDir.resolve("PRIVACY.de.md")
+                texts.from(listOf("help/HELP", "PRIVACY").flatMap { name -> listOf("de", "en").map { rootDir.resolve("$name.$it.md") } })
                 licenses = rootDir.resolve("OPEN-SOURCE-LICENSES.md")
                 gpl = rootDir.resolve("LICENSE")
             }
         variant.sources.assets?.addGeneratedSourceDirectory(documents, CopyDocumentsTask::outputDirectory)
         val task = tasks.register<UnpackModelsTask>("unpackModels${variant.name.replaceFirstChar { it.uppercase() }}") {
-            models.from(listOf("fr-de.tzf.gz", "silero_vad.onnx.gz").map { tinyasr.resolve("models/$it") })
+            models.from(listOf("fr-de.tzf.gz", "en-es-it-pt.tzf.gz", "silero_vad.onnx.gz").map { tinyasr.resolve("models/$it") })
         }
         variant.sources.assets?.addGeneratedSourceDirectory(task, UnpackModelsTask::outputDirectory)
     }

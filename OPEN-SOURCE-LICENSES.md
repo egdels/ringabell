@@ -14,7 +14,8 @@ code is. The license texts follow at the end.
 
 ## Speech recognition
 
-- **tinyasr** and its model for German and French. Copyright Dmytro Karaush
+- **tinyasr** and its models for German and French, and for English, Spanish,
+  Italian and Portuguese. Copyright Dmytro Karaush
   and the tinyasr contributors. GNU General Public License, version 3 or
   later. RingABell builds the library from source.
   https://github.com/dkaraush/tinyasr

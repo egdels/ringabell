@@ -5,7 +5,7 @@ package de.schliweb.ringabell
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -31,11 +31,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", Locale.GERMAN)
-val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMAN)
 
 /** What is known so far and the first open question. */
 @Composable
@@ -62,13 +57,13 @@ private fun Ask(draft: Draft, question: Question, onText: (String) -> Unit, onAn
         Question.What -> TypeText(onText)
         is Question.Day -> {
             question.options.forEach { date ->
-                PlainButton(date.format(DAY)) { onAnswer(draft.withDays(Days.Once(date))) }
+                PlainButton(date.format(formats.day)) { onAnswer(draft.withDays(Days.Once(date))) }
             }
             PickDay(stringResource(R.string.pick_day), draft.now.toLocalDate()) { onAnswer(draft.withDays(Days.Once(it))) }
         }
-        is Question.Half -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        is Question.Half -> FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             question.options.forEach { time ->
-                PlainButton(time.format(TIME)) { onAnswer(draft.withHalf(question.index, time)) }
+                PlainButton(time.format(formats.time)) { onAnswer(draft.withHalf(question.index, time)) }
             }
         }
         is Question.Time -> PickTime(stringResource(R.string.pick_time), start(question.part)) { onAnswer(draft.withTime(it)) }
@@ -132,7 +127,7 @@ fun PickTime(label: String, start: LocalTime, onPick: (LocalTime) -> Unit) {
     var open by remember { mutableStateOf(false) }
     PlainButton(label) { open = true }
     if (!open) return
-    val state = rememberTimePickerState(start.hour, start.minute, is24Hour = true)
+    val state = rememberTimePickerState(start.hour, start.minute, is24Hour = !formats.twelve)
     AlertDialog(
         onDismissRequest = { open = false },
         confirmButton = {

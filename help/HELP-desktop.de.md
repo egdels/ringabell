@@ -30,6 +30,12 @@ bis du antwortest. Alles geschieht auf deinem Computer, ohne Internet.
   der Menüleiste oder im Infobereich öffnet es wieder. Hat dein System keinen
   Infobereich, wird das Fenster nur verkleinert. **Beenden** steht im Menü.
 
+## Sprache
+
+- RingABell spricht und versteht Deutsch oder Englisch, immer eines davon, so
+  wie dein System. Ändern kannst du das im Menü unter **Sprache / Language**.
+- Erinnerungen behalten die Sprache, in der du sie gesprochen hast.
+
 ## Mehrere Geräte
 
 - Wähle im Menü unter **Mehrere Geräte** den Ordner, den auch dein Handy

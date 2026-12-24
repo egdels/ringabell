@@ -17,7 +17,7 @@ class UnderstandingTest {
 
     /** Clear at once: title and next ringing. */
     private fun clear(sentence: String, title: String, next: String, at: LocalDateTime = now): Schedule {
-        val draft = understand(sentence, at)
+        val draft = understand(sentence, at, Language.GERMAN)
         assertEquals(emptyList(), draft.questions, sentence)
         assertEquals(title, draft.title, sentence)
         assertEquals(LocalDateTime.parse(next), draft.schedule!!.next(at), sentence)
@@ -25,7 +25,7 @@ class UnderstandingTest {
     }
 
     private fun asks(sentence: String, title: String, vararg questions: Question, at: LocalDateTime = now): Draft {
-        val draft = understand(sentence, at)
+        val draft = understand(sentence, at, Language.GERMAN)
         assertEquals(title, draft.title, sentence)
         assertEquals(questions.toList(), draft.questions, sentence)
         assertNull(draft.schedule, sentence)
@@ -124,6 +124,11 @@ class UnderstandingTest {
         asks("Morgen um fünf vor halb drei Besprechung", "Besprechung", half("02:25"))
         asks("Morgen um 9 und 15 Uhr lüften", "Lüften", half("09:00"))
         asks("Um drei Kinder abholen", "Kinder abholen", half("03:00"))
+        // Neither is only the hour after midnight.
+        asks("Morgen um halb eins Mittagessen", "Mittagessen", half("00:30"))
+        asks("Morgen um Viertel vor eins Mittagessen", "Mittagessen", half("00:45"))
+        clear("Morgen Mittag um halb eins Essen", "Essen", "2026-12-25T12:30")
+        clear("Morgen um 0:30 Uhr Tee", "Tee", "2026-12-25T00:30")
         // Seven in the morning is over today.
         clear("Heute um sieben Uhr Müll", "Müll", "2026-12-24T19:00")
     }
@@ -134,6 +139,7 @@ class UnderstandingTest {
         asks("Am 31. Februar um 15 Uhr Tee", "Tee", none)
         asks("Heute um 8 Uhr morgens Tee", "Tee", none)
         asks("Am 24.12.2025 um 15 Uhr Tee", "Tee", none)
+        asks("Am siebenzwanzig Januar um 15 Uhr Zahnarzt", "Siebenzwanzig Januar Zahnarzt", none)
         asks("Nächste Woche um 15 Uhr Tee", "Tee", none)
         // The 27th of January 2027 is a Wednesday.
         asks("Freitag, den 27. Januar um 15 Uhr Tee", "Tee", none)
@@ -158,6 +164,9 @@ class UnderstandingTest {
         clear("Heute um Mitternacht anstoßen", "Anstoßen", "2026-12-25T00:00")
         clear("Heute um 24 Uhr anstoßen", "Anstoßen", "2026-12-25T00:00")
         clear("Heute Nacht um zwei Wecker prüfen", "Wecker prüfen", "2026-12-25T02:00")
+        clear("Jeden Tag um Mitternacht Tee", "Tee", "2026-12-25T00:00")
+        val friday = LocalDate.of(2026, 12, 25)
+        asks("Freitagnacht um zwei Uhr Tee", "Tee", Question.Day(listOf(friday, friday.plusDays(1))))
         clear("Morgen um 0 Uhr anstoßen", "Anstoßen", "2026-12-25T00:00")
         clear("Morgen um 12 Uhr nachts anstoßen", "Anstoßen", "2026-12-26T00:00")
     }

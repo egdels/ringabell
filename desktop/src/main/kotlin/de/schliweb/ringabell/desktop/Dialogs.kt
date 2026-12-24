@@ -84,12 +84,12 @@ internal fun correction(owner: JFrame, app: App, reminder: Reminder): Sheet? {
     val title = JTextField(reminder.title)
     val day = (schedule.days as? Days.Once)?.let { DayField(it.date) }
     val times = schedule.times.map(::TimeField)
-    val sheet = Sheet(owner, "Korrigieren")
-    sheet.part("Woran", title)
-    day?.let { sheet.part("Tag", it.view) }
-    sheet.part(if (times.size == 1) "Uhrzeit" else "Uhrzeiten", row(*times.map { it.view }.toTypedArray()))
+    val sheet = Sheet(owner, say("Korrigieren", "Correct"))
+    sheet.part(say("Woran", "What"), title)
+    day?.let { sheet.part(say("Tag", "Day"), it.view) }
+    sheet.part(if (times.size == 1) say("Uhrzeit", "Time") else say("Uhrzeiten", "Times"), row(*times.map { it.view }.toTypedArray()))
     if (day == null) {
-        sheet.part(caption("Die Wiederholung lässt sich hier nicht ändern. Gib sie dafür neu ein und lösche diese."))
+        sheet.part(caption(say("Die Wiederholung lässt sich hier nicht ändern. Gib sie dafür neu ein und lösche diese.", "On which days it repeats cannot be changed here. Enter it again for that and delete this one.")))
     }
     fun save() {
         val new = try {
@@ -102,30 +102,30 @@ internal fun correction(owner: JFrame, app: App, reminder: Reminder): Sheet? {
                 }.distinct().sorted(),
             )
         } catch (_: ParseException) {
-            return sheet.wrong("Das ist kein Tag oder keine Uhrzeit.")
+            return sheet.wrong(say("Das ist kein Tag oder keine Uhrzeit.", "This is not a day or not a time."))
         }
         when {
-            title.text.isBlank() -> sheet.wrong("Woran soll ich dich erinnern?")
-            new != schedule && new.next(LocalDateTime.now()) == null -> sheet.wrong("Dieser Zeitpunkt ist schon vorbei.")
+            title.text.isBlank() -> sheet.wrong(say("Woran soll ich dich erinnern?", "What shall I remind you of?"))
+            new != schedule && new.next(LocalDateTime.now()) == null -> sheet.wrong(say("Dieser Zeitpunkt ist schon vorbei.", "This time is already over."))
             else -> {
                 sheet.dispose()
                 app.correct(reminder.id, title.text, new)
             }
         }
     }
-    sheet.buttons(button("Abbrechen") { sheet.dispose() }, button("Speichern") { save() })
+    sheet.buttons(button(say("Abbrechen", "Cancel")) { sheet.dispose() }, button(say("Speichern", "Save")) { save() })
     return sheet
 }
 
 fun remove(owner: JFrame, app: App, reminder: Reminder) {
-    val sheet = Sheet(owner, "Erinnerung löschen?")
-    sheet.part(words(reminder.title.ifBlank { reminder.sentence.ifBlank { "Aufnahme ohne Text" } }))
+    val sheet = Sheet(owner, say("Erinnerung löschen?", "Delete this reminder?"))
+    sheet.part(words(reminder.title.ifBlank { reminder.sentence.ifBlank { say("Aufnahme ohne Text", "Recording without text") } }))
     sheet.buttons(
-        button("Löschen") {
+        button(say("Löschen", "Delete")) {
             sheet.dispose()
             app.remove(reminder)
         },
-        button("Abbrechen") { sheet.dispose() },
+        button(say("Abbrechen", "Cancel")) { sheet.dispose() },
     )
     sheet.open()
 }
@@ -134,26 +134,26 @@ fun devices(owner: JFrame, app: App) = deviceSheet(owner, app).open()
 
 internal fun deviceSheet(owner: JFrame, app: App): Sheet {
     val sync = app.sync
-    val sheet = Sheet(owner, "Mehrere Geräte")
-    sheet.part(words("Wähle den Ordner, den deine anderen Geräte abgleichen. Deine Erinnerungen liegen dort lesbar als Datei."))
-    sheet.part("Ordner", words(sync.folder?.toString() ?: "Keiner gewählt"))
+    val sheet = Sheet(owner, say("Mehrere Geräte", "Several devices"))
+    sheet.part(words(say("Wähle den Ordner, den deine anderen Geräte abgleichen. Deine Erinnerungen liegen dort lesbar als Datei.", "Choose the folder that your other devices synchronise. Your reminders are in there as a file that can be read.")))
+    sheet.part(say("Ordner", "Folder"), words(sync.folder?.toString() ?: say("Keiner gewählt", "None chosen")))
     when {
         sync.folder == null -> Unit
-        sync.failed -> sheet.part(notice("Nicht erreichbar. Die Erinnerungen klingeln weiter, werden aber nicht abgeglichen.", colours.error))
-        sync.read != null -> sheet.part(caption("Zuletzt gelesen: ${sync.read.format(TIME)} Uhr · andere Geräte: ${sync.others}"))
+        sync.failed -> sheet.part(notice(say("Nicht erreichbar. Die Erinnerungen klingeln weiter, werden aber nicht abgeglichen.", "Cannot be reached. The reminders go on ringing, but are not synchronised."), colours.error))
+        sync.read != null -> sheet.part(caption(sync.read.format(formats.time).let { say("Zuletzt gelesen: $it Uhr · andere Geräte: ${sync.others}", "Last read: $it · other devices: ${sync.others}") }))
     }
     sync.broken?.let { sheet.part(broken(it)) }
     val buttons = listOfNotNull(
-        button("Schließen") { sheet.dispose() },
-        button("Nicht mehr abgleichen") {
+        button(say("Schließen", "Close")) { sheet.dispose() },
+        button(say("Nicht mehr abgleichen", "Stop synchronising")) {
             sheet.dispose()
             app.share(null)
         }.takeIf { sync.folder != null },
-        button("Ordner wählen") {
+        button(say("Ordner wählen", "Choose folder")) {
             sheet.dispose()
             val chooser = JFileChooser(sync.folder?.toFile())
             chooser.fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
-            if (chooser.showDialog(owner, "Diesen Ordner") == JFileChooser.APPROVE_OPTION) {
+            if (chooser.showDialog(owner, say("Diesen Ordner", "This folder")) == JFileChooser.APPROVE_OPTION) {
                 app.share(chooser.selectedFile.toPath())
             }
         },

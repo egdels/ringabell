@@ -77,7 +77,7 @@ fun Look(content: @Composable () -> Unit) = MaterialTheme(
             bodySmall = bodySmall.copy(letterSpacing = 0.sp),
         )
     },
-    content = content,
+    content = { WithFormats(content) },
 )
 
 val ROUND = 12.dp

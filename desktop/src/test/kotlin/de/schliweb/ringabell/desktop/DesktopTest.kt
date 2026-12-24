@@ -3,7 +3,9 @@
 
 package de.schliweb.ringabell.desktop
 
+import de.schliweb.ringabell.core.Language
 import de.schliweb.ringabell.core.Notebook
+import de.schliweb.ringabell.core.likelyWords
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
@@ -32,7 +34,7 @@ class DesktopTest {
     @Test
     fun remindersAreThereAfterARestart() {
         val home = home("a")
-        val id = openBook(home) {}.add("Tee", LocalDateTime.of(2026, 12, 24, 9, 0), null).id
+        val id = openBook(home) {}.add("Tee", LocalDateTime.of(2026, 12, 24, 9, 0), null, Language.GERMAN).id
         assertEquals(id, openBook(home) {}.reminders.single().id)
         // Unreadable: kept aside, not lost.
         Files.writeString(home.resolve("reminders.json"), "{ half")
@@ -48,13 +50,13 @@ class DesktopTest {
         val settings = homes.map { Settings(it.resolve("settings.properties")).apply { folder = shared } }
         fun both() = repeat(2) { books.indices.forEach { i -> assertFalse(sync(books[i], settings[i], homes[i]).failed) } }
         val recording = Files.createFile(homes[1].resolve("1.wav"))
-        val tea = books[0].add("Tee", LocalDateTime.of(2026, 12, 24, 9, 0), null)
-        books[1].add("Kuchen", LocalDateTime.of(2026, 12, 24, 9, 0), "1.wav")
+        val tea = books[0].add("Tee", LocalDateTime.of(2026, 12, 24, 9, 0), null, Language.GERMAN)
+        books[1].add("Kuchen", LocalDateTime.of(2026, 12, 24, 9, 0), "1.wav", Language.GERMAN)
         both()
         assertEquals(setOf("Tee", "Kuchen"), books[0].reminders.map { it.sentence }.toSet())
         assertEquals(setOf("Tee", "Kuchen"), books[1].reminders.map { it.sentence }.toSet())
         books[0].remove(books[0].reminders.single { it.sentence == "Kuchen" }.id)
-        books[0].update(tea.id) { it.said("Kräutertee", Instant.now()) }
+        books[0].update(tea.id) { it.said("Kräutertee", Language.GERMAN, Instant.now()) }
         both()
         assertEquals(listOf("Kräutertee"), books[1].reminders.filter { !it.removed }.map { it.sentence })
         assertFalse(Files.exists(recording))
@@ -84,9 +86,9 @@ class DesktopTest {
             override fun ringing() = rang.countDown()
         }
         // Already over when the program starts, as after a night switched off.
-        val tea = app.book.add("Tee", LocalDateTime.now().minusHours(3), null)
+        val tea = app.book.add("Tee", LocalDateTime.now().minusHours(3), null, Language.GERMAN)
         app.book.update(tea.id) {
-            it.planned("Tee", de.schliweb.ringabell.core.understand("Tee in einer Stunde", it.said).schedule!!, Instant.now())
+            it.planned("Tee", de.schliweb.ringabell.core.understand("Tee in einer Stunde", it.said, Language.GERMAN).schedule!!, Instant.now())
         }
         app.start()
         assertTrue(rang.await(5, java.util.concurrent.TimeUnit.SECONDS))
@@ -111,7 +113,7 @@ class DesktopTest {
         val books = homes.map { openBook(it) {} }
         val settings = homes.map { Settings(it.resolve("settings.properties")).apply { folder = shared } }
         fun run(i: Int) = sync(books[i], settings[i], homes[i])
-        books.forEach { it.add("Müll", LocalDateTime.of(2026, 12, 24, 9, 0), null) }
+        books.forEach { it.add("Müll", LocalDateTime.of(2026, 12, 24, 9, 0), null, Language.GERMAN) }
         repeat(2) { run(0); run(1) }
         val files = settings.map { shared.resolve("ringabell-${it.device}.json") }
         val good = files.map { Files.readAllBytes(it) }
@@ -161,7 +163,7 @@ class DesktopTest {
         )
         val a = Device("a")
         val b = Device("b")
-        val uid = a.book.add("Tee", said, "a.wav").uid
+        val uid = a.book.add("Tee", said, "a.wav", Language.GERMAN).uid
         a.sync()
         b.sync()
         assertEquals("Tee", b.of(uid).sentence)
@@ -200,19 +202,50 @@ class DesktopTest {
         )
     }
 
-    /** A folder with WAV files named after what is said in them; there is none in the repository. */
+    @Test
+    fun speaksBothLanguages() {
+        try {
+            speak(Language.ENGLISH)
+            assertEquals("Done", say("Erledigt", "Done"))
+            assertEquals("Friday, 25 December 2026", java.time.LocalDate.of(2026, 12, 25).format(formats.day))
+            speak(Language.GERMAN)
+            assertEquals("Erledigt", say("Erledigt", "Done"))
+            assertEquals("Freitag, 25. Dezember 2026", java.time.LocalDate.of(2026, 12, 25).format(formats.day))
+            assertEquals("15:00", java.time.LocalTime.of(15, 0).format(formats.time))
+            for (language in Language.entries) {
+                for (page in listOf("HELP-desktop", "PRIVACY")) {
+                    assertTrue(Files.exists(PROGRAM.resolve("$page.${language.code}.md")), "$page $language")
+                }
+            }
+            val file = folder.resolve("settings.properties")
+            Settings(file).language = Language.ENGLISH
+            assertEquals(Language.ENGLISH, Settings(file).language)
+            Settings(file).language = null
+            assertEquals(null, Settings(file).language)
+        } finally {
+            speak(null)
+        }
+    }
+
+    /** RINGABELL_SPEECH_DE and _EN: folders with WAV files named after what is said in them; none is in the repository. */
     @Test
     fun understandsSpeech() {
-        val files = System.getenv("RINGABELL_SPEECH")?.let { Path.of(it).toFile().listFiles { f -> f.extension == "wav" } }
-        assumeTrue(files != null && files.isNotEmpty())
-        val tinyasr = Tinyasr(PROGRAM)
-        for (file in files!!) {
+        val all = Language.entries.associateWith { language ->
+            System.getenv("RINGABELL_SPEECH_${language.code.uppercase()}")
+                ?.let { Path.of(it).toFile().listFiles { f -> f.extension == "wav" } }.orEmpty()
+        }
+        assumeTrue(all.values.any { it.isNotEmpty() })
+        for ((language, files) in all) if (files.isNotEmpty()) Tinyasr(PROGRAM, language).use { understands(it, files) }
+    }
+
+    private fun understands(tinyasr: Tinyasr, files: Array<out java.io.File>) {
+        for (file in files) {
             val pcm = AudioSystem.getAudioInputStream(
                 AudioFormat(Tinyasr.RATE.toFloat(), 16, 1, true, false), AudioSystem.getAudioInputStream(file),
             ).use { it.readAllBytes() }
             val audio = FloatArray(pcm.size / 2) { ((pcm[2 * it + 1].toInt() shl 8) or (pcm[2 * it].toInt() and 0xFF)) / 32768f }
             val pieces = audio.asSequence().chunked(Tinyasr.RATE / 10) { it.toFloatArray() }
-            assertEquals(file.nameWithoutExtension, tinyasr.listen(pieces, listOf("Tee")) {}.removeSuffix("."))
+            assertEquals(file.nameWithoutExtension, tinyasr.listen(pieces, likelyWords(emptyList(), tinyasr.language)) {}.removeSuffix("."))
         }
     }
 }

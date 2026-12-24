@@ -152,7 +152,7 @@ class App(home: Path, private val bell: Bell = Bell()) {
         listens = true
         text = ""
         error = null
-        listening.start(likelyWords(book.reminders), {
+        listening.start(likelyWords(book.reminders, language), language, {
             text = it
             screen?.changed()
         }) { spoken ->
@@ -168,12 +168,12 @@ class App(home: Path, private val bell: Bell = Bell()) {
         take(sentence.trim(), LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS), null)
 
     private fun take(sentence: String, said: LocalDateTime, recording: String?) {
-        val id = book.add(sentence, said, recording).id
+        val id = book.add(sentence, said, recording, language).id
         latest = id
-        understood(id, understand(sentence, said))
+        understood(id, understand(sentence, said, language))
     }
 
-    fun draft(reminder: Reminder): Draft = drafts[reminder.id] ?: understand(reminder.sentence, reminder.said)
+    fun draft(reminder: Reminder): Draft = drafts[reminder.id] ?: reminder.understood()
 
     /** An answer, or the first understanding; without questions left it is planned. */
     fun understood(id: Int, draft: Draft) {
@@ -190,8 +190,8 @@ class App(home: Path, private val bell: Bell = Bell()) {
     /** Typed because nothing was understood: may say the time as well. */
     fun typed(reminder: Reminder, text: String) {
         if (reminder.sentence.isNotBlank()) return understood(reminder.id, draft(reminder).withTitle(text))
-        book.update(reminder.id) { it.said(text, Instant.now()) }
-        understood(reminder.id, understand(text, reminder.said))
+        book.update(reminder.id) { it.said(text, language, Instant.now()) }
+        understood(reminder.id, understand(text, reminder.said, language))
     }
 
     fun correct(id: Int, title: String, schedule: Schedule) {

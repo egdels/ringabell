@@ -10,7 +10,7 @@ import java.time.LocalDateTime
  * something is missing they may be thinking, and that takes much longer than
  * the pauses within a sentence.
  */
-class Pause(private val said: LocalDateTime) {
+class Pause(private val said: LocalDateTime, private val language: Language) {
     private var text = ""
     private var changed = 0L
     private var patience = NOTHING_HEARD
@@ -22,7 +22,7 @@ class Pause(private val said: LocalDateTime) {
         changed = millis
         patience = when {
             text.isBlank() -> NOTHING_HEARD
-            understand(text, said).schedule == null -> SOMETHING_MISSING
+            understand(text, said, language).schedule == null -> SOMETHING_MISSING
             else -> ALL_SAID
         }
     }

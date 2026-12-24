@@ -72,6 +72,12 @@ antwortest. Alles geschieht auf deinem Handy, ohne Internet.
 - Nach **Beenden erzwingen** in den Einstellungen löscht Android alle Alarme
   der App. Öffne RingABell danach einmal, dann sind sie wieder gestellt.
 
+## Sprache
+
+- RingABell spricht und versteht Deutsch oder Englisch, immer eines davon, so
+  wie dein Handy. Ändern kannst du das im Menü unter **Sprache / Language**.
+- Erinnerungen behalten die Sprache, in der du sie gesprochen hast.
+
 ## Mehrere Geräte
 
 - Wähle im Menü unter **Mehrere Geräte** auf jedem Gerät einen Ordner, den

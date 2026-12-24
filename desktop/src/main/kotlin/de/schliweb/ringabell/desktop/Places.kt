@@ -3,6 +3,7 @@
 
 package de.schliweb.ringabell.desktop
 
+import de.schliweb.ringabell.core.Language
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -35,7 +36,7 @@ fun replace(file: Path, text: String) {
     Files.move(new, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
 }
 
-/** The shared folder and the name of this device in it. */
+/** The shared folder, the name of this device in it, and the language. */
 class Settings(private val file: Path) {
     private val values = Properties().apply { if (Files.exists(file)) Files.newBufferedReader(file).use(::load) }
 
@@ -43,6 +44,14 @@ class Settings(private val file: Path) {
         @Synchronized get() = values.getProperty("folder")?.let(Path::of)
         @Synchronized set(value) {
             if (value == null) values.remove("folder") else values.setProperty("folder", value.toString())
+            store()
+        }
+
+    /** Null: like the system. */
+    var language: Language?
+        @Synchronized get() = values.getProperty("language")?.let(Language::of)
+        @Synchronized set(value) {
+            if (value == null) values.remove("language") else values.setProperty("language", value.code)
             store()
         }
 

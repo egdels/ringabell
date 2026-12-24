@@ -47,12 +47,12 @@ class Book(
         return reminders != before
     }
 
-    fun add(sentence: String, said: LocalDateTime, recording: String?): Reminder {
+    fun add(sentence: String, said: LocalDateTime, recording: String?, language: Language): Reminder {
         lateinit var added: Reminder
         change { all ->
             added = Reminder(
                 (all.maxOfOrNull { it.id } ?: 0) + 1, sentence, said, recording,
-                uid = newUid(), edited = Instant.now(),
+                uid = newUid(), edited = Instant.now(), language = language.code,
             )
             all + added
         }

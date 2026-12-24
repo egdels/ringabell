@@ -4,6 +4,7 @@
 package de.schliweb.ringabell
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -60,6 +61,8 @@ import java.time.ZoneId
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Tongue.wrap(base))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -118,6 +121,7 @@ private fun ListenScreen(model: ListenViewModel = viewModel()) {
     LaunchedEffect(sync.failed, sync.broken) { if (sync.failed || sync.broken != null) list.scrollToItem(0) }
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
     var devices by rememberSaveable { mutableStateOf(false) }
+    var languages by rememberSaveable { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         obstacles = obstacles(context)
         minute = LocalDateTime.now()
@@ -125,6 +129,7 @@ private fun ListenScreen(model: ListenViewModel = viewModel()) {
         if (SpeakActivity.take()) {
             page = null
             devices = false
+            languages = false
             speak()
         }
         onPauseOrDispose {}
@@ -132,7 +137,8 @@ private fun ListenScreen(model: ListenViewModel = viewModel()) {
     if (model.listening) KeepScreenOn()
     page?.let { PageDialog(it) { page = null } }
     if (devices) DevicesDialog(model) { devices = false }
-    Scaffold(topBar = { TopBar({ devices = true }) { page = it } }) { edges ->
+    if (languages) LanguageDialog { languages = false }
+    Scaffold(topBar = { TopBar({ devices = true }, { languages = true }) { page = it } }) { edges ->
         Column(
             Modifier.fillMaxSize().padding(edges).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -211,7 +217,7 @@ private fun KeepScreenOn() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TopBar(onDevices: () -> Unit, onPage: (Page) -> Unit) {
+private fun TopBar(onDevices: () -> Unit, onLanguage: () -> Unit, onPage: (Page) -> Unit) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
     TopAppBar(
@@ -230,6 +236,10 @@ private fun TopBar(onDevices: () -> Unit, onPage: (Page) -> Unit) {
                 DropdownMenuItem({ Text(stringResource(R.string.sync_title)) }, {
                     open = false
                     onDevices()
+                })
+                DropdownMenuItem({ Text(stringResource(R.string.menu_language)) }, {
+                    open = false
+                    onLanguage()
                 })
                 for (page in Page.entries) {
                     DropdownMenuItem({ Text(stringResource(page.title)) }, {

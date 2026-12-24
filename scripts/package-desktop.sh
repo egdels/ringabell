@@ -15,12 +15,12 @@ version=$(sed -n 's/^appVersion=//p' "$root/gradle.properties")
 set -- --type "$type" --name RingABell --dest "$out" --input "$stage" \
     --main-jar ringabell.jar --main-class de.schliweb.ringabell.desktop.MainKt \
     --add-modules java.desktop,jdk.localedata \
-    --jlink-options "--strip-debug --no-header-files --no-man-pages --compress zip-6 --include-locales de" \
+    --jlink-options "--strip-debug --no-header-files --no-man-pages --compress zip-6 --include-locales de,en" \
     --java-options "--enable-native-access=ALL-UNNAMED" \
     --java-options '-Dringabell.files=$APPDIR' \
     --java-options "-Xmx160m" --java-options "-XX:TieredStopAtLevel=1" --java-options "-XX:+UseSerialGC" \
     --vendor "Christian Kierdorf" --copyright "Copyright (C) 2026 Christian Kierdorf" \
-    --description "Gesprochene Erinnerungen, ohne Internet"
+    --description "Spoken reminders, offline"
 if [ "$(uname)" = Darwin ]; then
     # macOS takes no version that begins with 0.
     case $version in 0.*) version=1.${version#0.} ;; esac

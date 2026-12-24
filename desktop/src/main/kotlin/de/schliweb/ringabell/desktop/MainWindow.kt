@@ -6,6 +6,7 @@ package de.schliweb.ringabell.desktop
 import de.schliweb.ringabell.core.Days
 import de.schliweb.ringabell.core.Draft
 import de.schliweb.ringabell.core.Entry
+import de.schliweb.ringabell.core.Language
 import de.schliweb.ringabell.core.Part
 import de.schliweb.ringabell.core.Question
 import de.schliweb.ringabell.core.Reminder
@@ -22,23 +23,23 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import javax.swing.Box
 import javax.swing.JButton
 import javax.swing.JCheckBoxMenuItem
 import javax.swing.JFrame
+import javax.swing.JMenu
 import javax.swing.JMenuItem
 import javax.swing.JPanel
 import javax.swing.JPopupMenu
+import javax.swing.JRadioButtonMenuItem
 import javax.swing.JScrollPane
 import javax.swing.JTextField
 import javax.swing.Scrollable
 import javax.swing.SwingUtilities
 import javax.swing.Timer
 
-class MainWindow(private val app: App, private val onQuit: () -> Unit) : JFrame("RingABell") {
-    private val speak = JButton("Sprechen")
+class MainWindow(private val app: App, private val onLanguage: (Language?) -> Unit, private val onQuit: () -> Unit) : JFrame("RingABell") {
+    private val speak = JButton(say("Sprechen", "Speak"))
     private val input = JTextField()
     private val status = words("")
     private val statusCard = Card(fill = colours.note).apply { border = space(8, 12) }
@@ -46,6 +47,7 @@ class MainWindow(private val app: App, private val onQuit: () -> Unit) : JFrame(
     private val scroll = JScrollPane(list)
     private val player = Player()
     private var playing: Int? = null
+    private val clock = Timer(10_000) { refresh() }
     private var open: Int? = null
     private var showDone = false
     private var shown: Any? = null
@@ -54,15 +56,15 @@ class MainWindow(private val app: App, private val onQuit: () -> Unit) : JFrame(
     init {
         speak.putClientProperty("FlatLaf.style", primary())
         speak.addActionListener { if (app.listens) app.listening.stop() else hear() }
-        input.putClientProperty("JTextField.placeholderText", "Zahnarzt morgen um 15 Uhr")
+        input.putClientProperty("JTextField.placeholderText", say("Zahnarzt morgen um 15 Uhr", "Dentist tomorrow at 3 pm"))
         input.addActionListener {
             if (input.text.isNotBlank()) app.type(input.text)
             input.text = ""
         }
         val more = JButton("⋮")
         more.putClientProperty("JButton.buttonType", "toolBarButton")
-        more.toolTipText = "Menü"
-        more.accessibleContext.accessibleName = "Menü"
+        more.toolTipText = say("Menü", "Menu")
+        more.accessibleContext.accessibleName = say("Menü", "Menu")
         more.addActionListener { menu().show(more, 0, more.height) }
         val buttons = JPanel(BorderLayout(4, 0))
         buttons.add(speak, BorderLayout.CENTER)
@@ -91,9 +93,15 @@ class MainWindow(private val app: App, private val onQuit: () -> Unit) : JFrame(
         minimumSize = Dimension(340, 360)
         size = Dimension(420, 660)
         setLocationRelativeTo(null)
-        // "Heute" and "Jetzt" change with the time.
-        Timer(10_000) { refresh() }.start()
+        // "Heute" and say("Jetzt", "Now") change with the time.
+        clock.start()
         refresh()
+    }
+
+    override fun dispose() {
+        clock.stop()
+        player.stop()
+        super.dispose()
     }
 
     private fun hear() {
@@ -103,23 +111,32 @@ class MainWindow(private val app: App, private val onQuit: () -> Unit) : JFrame(
 
     private fun menu() = JPopupMenu().apply {
         fun item(text: String, action: () -> Unit) = add(JMenuItem(text).apply { addActionListener { action() } })
-        item("Mehrere Geräte") { devices(this@MainWindow, app) }
+        item(say("Mehrere Geräte", "Several devices")) { devices(this@MainWindow, app) }
         if (Autostart.possible) {
-            add(JCheckBoxMenuItem("Beim Anmelden starten", Autostart.on).apply {
+            add(JCheckBoxMenuItem(say("Beim Anmelden starten", "Start at login"), Autostart.on).apply {
                 addActionListener { Autostart.on = isSelected }
             })
         }
+        // Its name in both, for whoever does not understand the other one.
+        add(JMenu("Sprache / Language").apply {
+            fun choice(text: String, chosen: Language?) = add(JRadioButtonMenuItem(text, app.settings.language == chosen).apply {
+                addActionListener { onLanguage(chosen) }
+            })
+            choice(say("Wie das System", "Like the system"), null)
+            choice("Deutsch", Language.GERMAN)
+            choice("English", Language.ENGLISH)
+        })
         addSeparator()
-        item("Hilfe") { page(this@MainWindow, "Hilfe", "HELP-desktop.de.md") }
-        item("Datenschutzerklärung") { page(this@MainWindow, "Datenschutzerklärung", "PRIVACY.de.md") }
-        item("Lizenzhinweise") { page(this@MainWindow, "Lizenzhinweise", "OPEN-SOURCE-LICENSES.md") }
+        item(say("Hilfe", "Help")) { page(this@MainWindow, say("Hilfe", "Help"), "HELP-desktop.${language.code}.md") }
+        item(say("Datenschutzerklärung", "Privacy policy")) { page(this@MainWindow, say("Datenschutzerklärung", "Privacy policy"), "PRIVACY.${language.code}.md") }
+        item(say("Lizenzhinweise", "Licenses")) { page(this@MainWindow, say("Lizenzhinweise", "Licenses"), "OPEN-SOURCE-LICENSES.md") }
         addSeparator()
-        item("Beenden", onQuit)
+        item(say("Beenden", "Quit"), onQuit)
     }
 
     /** Builds the list again, but only if something is different: somebody may be typing in it. */
     fun refresh() {
-        speak.text = if (app.listens) "Fertig" else "Sprechen"
+        speak.text = if (app.listens) say("Fertig", "Done") else say("Sprechen", "Speak")
         status.text = if (app.listens) app.text.ifEmpty { "…" } else app.error.orEmpty()
         status.foreground = if (app.listens) colours.ink else colours.error
         statusCard.isVisible = status.text.isNotEmpty()
@@ -137,7 +154,7 @@ class MainWindow(private val app: App, private val onQuit: () -> Unit) : JFrame(
         list.removeAll()
         if (app.sync.failed) {
             list.add(Box.createVerticalStrut(8))
-            list.add(notice("Der gemeinsame Ordner ist nicht erreichbar. Die Erinnerungen klingeln weiter, werden aber nicht abgeglichen.", colours.error))
+            list.add(notice(say("Der gemeinsame Ordner ist nicht erreichbar. Die Erinnerungen klingeln weiter, werden aber nicht abgeglichen.", "The shared folder cannot be reached. The reminders go on ringing, but are not synchronised."), colours.error))
         }
         app.sync.broken?.let {
             list.add(Box.createVerticalStrut(8))
@@ -159,7 +176,7 @@ class MainWindow(private val app: App, private val onQuit: () -> Unit) : JFrame(
             card.border = space(4, 4)
             list.add(card)
             if (entries.isEmpty()) {
-                val nothing = words(if (section == Section.TODAY) "Nichts mehr" else "Nichts geplant", colour = colours.muted)
+                val nothing = words(if (section == Section.TODAY) say("Nichts mehr", "Nothing left") else say("Nichts geplant", "Nothing planned"), colour = colours.muted)
                 nothing.border = space(6, 10)
                 card.add(nothing)
             }
@@ -176,12 +193,12 @@ class MainWindow(private val app: App, private val onQuit: () -> Unit) : JFrame(
 
     private fun header(section: Section, count: Int, today: LocalDate) = caption(
         when (section) {
-            Section.NOW -> "Jetzt"
-            Section.ASKS -> "Offene Fragen"
-            Section.TODAY -> "Heute · ${today.format(LONG)}"
-            Section.TOMORROW -> "Morgen · ${today.plusDays(1).format(LONG)}"
-            Section.LATER -> "Später"
-            Section.DONE -> "Erledigt ($count) · ${if (showDone) "ausblenden" else "anzeigen"}"
+            Section.NOW -> say("Jetzt", "Now")
+            Section.ASKS -> say("Offene Fragen", "Open questions")
+            Section.TODAY -> say("Heute", "Today") + " · ${today.format(formats.dayWithoutYear)}"
+            Section.TOMORROW -> say("Morgen", "Tomorrow") + " · ${today.plusDays(1).format(formats.dayWithoutYear)}"
+            Section.LATER -> say("Später", "Later")
+            Section.DONE -> say(say("Erledigt", "Done"), "Done") + " ($count) · " + if (showDone) say("ausblenden", "hide") else say("anzeigen", "show")
         },
     ).also {
         it.border = space(0, 14)
@@ -235,52 +252,52 @@ class MainWindow(private val app: App, private val onQuit: () -> Unit) : JFrame(
             val done = section == Section.DONE
             val text = column(1)
             text.add(words(reminder.title.ifBlank { reminder.sentence }, colour = if (done) colours.muted else colours.ink))
-            val time = entry.time?.format(TIME).orEmpty()
+            val time = entry.time?.format(formats.time).orEmpty()
             val notes = listOfNotNull(
-                if (section == Section.LATER) "${entry.time?.format(SHORT)}, $time Uhr" else null,
-                if (!entry.next) "wieder" else if (reminder.later != null) "verschoben" else null,
-                if (!done && entry.next && reminder.schedule?.days !is Days.Once) "wiederholt sich" else null,
+                if (section == Section.LATER) "${entry.time?.format(formats.shortDay)}, $time" + say(" Uhr", "") else null,
+                if (!entry.next) say("wieder", "again") else if (reminder.later != null) say("verschoben", "put off") else null,
+                if (!done && entry.next && reminder.schedule?.days !is Days.Once) say("wiederholt sich", "repeats") else null,
                 // It may ring since yesterday.
-                entry.time?.takeIf { section == Section.NOW && it.toLocalDate() != LocalDate.now() }?.format(DAY),
+                entry.time?.takeIf { section == Section.NOW && it.toLocalDate() != LocalDate.now() }?.format(formats.day),
             )
             if (notes.isNotEmpty()) text.add(caption(notes.joinToString(" · ")))
             val before = if (done) "✓" else time
-            view.add(if (section == Section.LATER) text else beside(if (done) 24 else 54, words(before, colour = colours.muted), text))
+            view.add(if (section == Section.LATER) text else beside(if (done) 24 else if (formats.twelve) 76 else 54, words(before, colour = colours.muted), text))
         }
         if (!entry.next) return view
         val always = section == Section.NOW || section == Section.ASKS
         if (!always) view.opens(reminder.id)
         if (!always && open != reminder.id) return view
-        if (reminder.sentence.isNotBlank() && section != Section.DONE) view.add(caption("Verstanden aus: ${reminder.sentence}"))
+        if (reminder.sentence.isNotBlank() && section != Section.DONE) view.add(caption(say("Verstanden aus: ", "Understood from: ") + reminder.sentence))
         val buttons = mutableListOf<JButton>()
         if (reminder.schedule != null && section != Section.DONE) {
-            buttons += button("Erledigt", main = section == Section.NOW) { app.finish(reminder.id) }
+            buttons += button(say("Erledigt", "Done"), main = section == Section.NOW) { app.finish(reminder.id) }
             if (section == Section.NOW) {
-                buttons += button("10 Minuten") { app.later(reminder.id, 10) }
-                buttons += button("1 Stunde") { app.later(reminder.id, 60) }
+                buttons += button(say("10 Minuten", "10 minutes")) { app.later(reminder.id, 10) }
+                buttons += button(say("1 Stunde", "1 hour")) { app.later(reminder.id, 60) }
             }
-            buttons += button("Korrigieren") { correct(this, app, reminder) }
+            buttons += button(say("Korrigieren", "Correct")) { correct(this, app, reminder) }
         }
         if (reminder.recording != null) {
-            buttons += button(if (playing == reminder.id) "Anhalten" else "Anhören") { play(reminder) }
+            buttons += button(if (playing == reminder.id) say("Anhalten", "Stop") else say("Anhören", "Listen")) { play(reminder) }
         }
-        buttons += button("Löschen") { remove(this, app, reminder) }
+        buttons += button(say("Löschen", "Delete")) { remove(this, app, reminder) }
         view.add(row(*buttons.toTypedArray()))
         return view
     }
 
     private fun ask(view: JPanel, reminder: Reminder, draft: Draft) {
         fun answer(new: Draft) = app.understood(reminder.id, new)
-        if (reminder.sentence.isBlank()) view.add(words("Nichts verstanden, die Aufnahme ist gespeichert."))
+        if (reminder.sentence.isBlank()) view.add(words(say("Nichts verstanden, die Aufnahme ist gespeichert.", "Nothing understood, the recording is kept.")))
         if (draft.title.isNotBlank()) view.add(words(draft.title))
         val question = draft.questions.firstOrNull() ?: return
         view.add(
             words(
                 when (question) {
-                    Question.What -> "Woran soll ich dich erinnern?"
-                    is Question.Day -> "An welchem Tag?"
-                    is Question.Half -> "Welche Uhrzeit meinst du?"
-                    is Question.Time -> "Um wie viel Uhr${question.part?.let { " " + name(it) }.orEmpty()}?"
+                    Question.What -> say("Woran soll ich dich erinnern?", "What shall I remind you of?")
+                    is Question.Day -> say("An welchem Tag?", "On which day?")
+                    is Question.Half -> say("Welche Uhrzeit meinst du?", "Which time do you mean?")
+                    is Question.Time -> say("Um wie viel Uhr", "At what time") + question.part?.let { " " + name(it) }.orEmpty() + "?"
                 },
                 colour = colours.brand,
             ),
@@ -294,13 +311,13 @@ class MainWindow(private val app: App, private val onQuit: () -> Unit) : JFrame(
             }
             is Question.Day -> {
                 question.options.forEach { date ->
-                    view.add(row(button(date.format(DAY)) { answer(draft.withDays(Days.Once(date))) }))
+                    view.add(row(button(date.format(formats.day)) { answer(draft.withDays(Days.Once(date))) }))
                 }
                 val day = DayField(draft.now.toLocalDate())
                 view.add(row(day.view, button("OK") { valid { answer(draft.withDays(Days.Once(day.read()))) } }))
             }
             is Question.Half -> view.add(
-                row(*question.options.map { button(it.format(TIME)) { answer(draft.withHalf(question.index, it)) } }.toTypedArray()),
+                row(*question.options.map { button(it.format(formats.time)) { answer(draft.withHalf(question.index, it)) } }.toTypedArray()),
             )
             is Question.Time -> {
                 val time = TimeField(start(question.part))
@@ -337,16 +354,13 @@ class MainWindow(private val app: App, private val onQuit: () -> Unit) : JFrame(
     }
 
     private companion object {
-        val LONG: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)
-        val SHORT: DateTimeFormatter = DateTimeFormatter.ofPattern("EE d. MMMM yyyy", Locale.GERMAN)
-
         fun name(part: Part) = when (part) {
-            Part.MORNING -> "morgens"
-            Part.FORENOON -> "vormittags"
-            Part.NOON -> "mittags"
-            Part.AFTERNOON -> "nachmittags"
-            Part.EVENING -> "abends"
-            Part.NIGHT -> "nachts"
+            Part.MORNING -> say("morgens", "in the morning")
+            Part.FORENOON -> say("vormittags", "in the morning")
+            Part.NOON -> say("mittags", "at noon")
+            Part.AFTERNOON -> say("nachmittags", "in the afternoon")
+            Part.EVENING -> say("abends", "in the evening")
+            Part.NIGHT -> say("nachts", "at night")
         }
 
         /** Only where the clock starts, never an answer by itself. */

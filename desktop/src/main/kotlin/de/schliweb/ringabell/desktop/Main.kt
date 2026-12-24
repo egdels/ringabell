@@ -22,14 +22,12 @@ import java.nio.channels.SocketChannel
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 import kotlin.system.exitProcess
 
 fun main(arguments: Array<String>) {
-    Locale.setDefault(Locale.GERMANY)
     // Otherwise macOS calls the program MainKt.
     System.setProperty("apple.awt.application.name", "RingABell")
     // Title bars as dark as the windows below them.
@@ -48,6 +46,7 @@ fun main(arguments: Array<String>) {
         System.setErr(java.io.PrintStream(Files.newOutputStream(home.resolve("ringabell.log")), true))
     }
     val app = App(home)
+    speak(app.settings.language)
     SwingUtilities.invokeAndWait { show(app, hidden = Autostart.HIDDEN in arguments, socket.path) }
     app.start()
 }
@@ -58,10 +57,9 @@ private fun show(app: App, hidden: Boolean, socket: Path) {
         app.end()
         exitProcess(0)
     }
-    val main = MainWindow(app, quit)
     var ring = RingWindow(app)
     val icon = ImageIO.read(PROGRAM.resolve("ringabell.png").toFile())
-    main.iconImage = icon
+    lateinit var main: MainWindow
     fun front() {
         main.isVisible = true
         main.extendedState = Frame.NORMAL
@@ -96,13 +94,33 @@ private fun show(app: App, hidden: Boolean, socket: Path) {
         }
     }
     val tray = tray(icon, ::front)
-    main.addWindowListener(object : WindowAdapter() {
-        override fun windowClosing(event: WindowEvent) {
-            // Without a tray (GNOME) it stays in the list of windows, or nobody would find it again.
-            if (tray) main.isVisible = false else main.extendedState = Frame.ICONIFIED
-        }
-    })
-    main.defaultCloseOperation = javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE
+    fun open() {
+        main = MainWindow(app, { chosen ->
+            app.settings.language = chosen
+            speak(chosen)
+            // All texts are set when a window is made.
+            val old = main
+            open()
+            main.bounds = old.bounds
+            main.isVisible = true
+            old.dispose()
+            val rang = ring.isVisible
+            ring.dispose()
+            ring = RingWindow(app)
+            ring.iconImage = icon
+            if (rang) ring.ringing()
+            app.checkVolume()
+        }, quit)
+        main.iconImage = icon
+        main.defaultCloseOperation = javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE
+        main.addWindowListener(object : WindowAdapter() {
+            override fun windowClosing(event: WindowEvent) {
+                // Without a tray (GNOME) it stays in the list of windows, or nobody would find it again.
+                if (tray) main.isVisible = false else main.extendedState = Frame.ICONIFIED
+            }
+        })
+    }
+    open()
     if (MAC) Desktop.getDesktop().addAppEventListener(AppReopenedListener { front() })
     Thread({ knocks(socket) { SwingUtilities.invokeLater(::front) } }, "knocks").apply { isDaemon = true }.start()
     when {

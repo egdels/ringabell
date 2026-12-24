@@ -15,8 +15,8 @@ object Volume {
         val percent = if (MAC) mac(ask("osascript", "-e", "get volume settings")) else linux(ask("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"))
         return when {
             percent == null || percent >= LOW -> null
-            percent == 0 -> "Der Ton ist aus. Du hörst nicht, wenn es klingelt."
-            else -> "Der Ton ist sehr leise ($percent %). Vielleicht hörst du nicht, wenn es klingelt."
+            percent == 0 -> say("Der Ton ist aus. Du hörst nicht, wenn es klingelt.", "The sound is off. You will not hear it ring.")
+            else -> say("Der Ton ist sehr leise ($percent %). Vielleicht hörst du nicht, wenn es klingelt.", "The sound is very low ($percent %). You may not hear it ring.")
         }
     }
 

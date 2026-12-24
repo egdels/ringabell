@@ -5,15 +5,26 @@ package de.schliweb.ringabell
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 
 class RingABell : Application() {
     lateinit var store: ReminderStore
         private set
 
-    override fun onCreate() {
-        super.onCreate()
+    /** Texts that the system keeps. */
+    fun rename() {
         SpeakWidget.refresh(this)
         Notices.createChannels(this)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        rename()
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        rename()
         store = ReminderStore(this) {
             Alarms.set(this)
             FolderSync.soon(this)

@@ -24,12 +24,12 @@ auf deinem Gerät.
   getippt hast, in der App oder auf dem Startbildschirm. Die Aufnahme endet
   mit **Fertig** oder von selbst, wenn du nichts mehr sagst. Sie bleibt, damit auch dann nichts verloren geht, wenn die App dich nicht
   versteht. Zu anderen Zeiten hört sie nicht zu.
-- **Erinnerungen**: der erkannte Text, Tag und Uhrzeit, wann du ihn
+- **Erinnerungen**: der erkannte Text und seine Sprache, Tag und Uhrzeit, wann du ihn
   gesprochen hast und ob er erledigt ist. Dieser Text liegt in einem
   Speicherbereich der App, der schon nach einem Neustart und vor dem ersten
   Entsperren lesbar ist, damit die Alarme dann funktionieren.
-- **Einstellungen für mehrere Geräte**: der gewählte Ordner und eine
-  zufällige Kennung dieses Geräts.
+- **Einstellungen**: der Ordner für mehrere Geräte, eine zufällige Kennung
+  dieses Geräts und die Sprache, falls du eine gewählt hast.
 
 Andere Apps haben darauf keinen Zugriff. Die Daten sind von der
 Datensicherung und der Geräteübertragung von Android ausgenommen.

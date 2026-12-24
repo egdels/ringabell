@@ -7,10 +7,11 @@ package de.schliweb.ringabell.core
 private val WORD = Regex("(?<![\\p{L}'-])(?:\\p{L}[\\p{L}'-]{3,}|\\p{Lu}\\p{L}{2}(?![\\p{L}'-]))")
 
 /** Heard as a letter otherwise: "T in einer Stunde". */
-private const val TEE = "Tee"
+private val TEA = mapOf(Language.GERMAN to "Tee", Language.ENGLISH to "tea")
 
 /** What the recogniser is told to expect. */
-fun likelyWords(reminders: List<Reminder>): List<String> = (correctedWords(reminders) + TEE).distinct()
+fun likelyWords(reminders: List<Reminder>, language: Language): List<String> =
+    (correctedWords(reminders) + TEA.getValue(language)).distinct()
 
 /**
  * Words that were corrected by hand, so that they are recognised next time: they

@@ -28,6 +28,8 @@ class SpeakWidget : AppWidgetProvider() {
                 PendingIntent.FLAG_IMMUTABLE,
             )
             val views = RemoteViews(context.packageName, R.layout.widget)
+            // The home screen would take the language of the phone.
+            views.setTextViewText(R.id.speak_text, Tongue.wrap(context).getString(R.string.speak))
             views.setOnClickPendingIntent(R.id.speak, speak)
             manager.updateAppWidget(ids, views)
         }
@@ -50,7 +52,7 @@ class SpeakWidget : AppWidgetProvider() {
                 return
             }
             val shortcut = ShortcutInfo.Builder(context, "speak")
-                .setShortLabel(context.getString(R.string.speak))
+                .setShortLabel(Tongue.wrap(context).getString(R.string.speak))
                 .setIcon(Icon.createWithResource(context, R.mipmap.ic_launcher))
                 .setIntent(Intent(Intent.ACTION_VIEW, null, context, SpeakActivity::class.java))
                 .build()

@@ -8,10 +8,6 @@ import java.time.DayOfWeek
 // German words for numbers, days and months, in lower case, and the pieces of
 // patterns made of them. No inline flags such as (?u): Android does not know them.
 
-/** Not inside a word; \b is ASCII only on some Java versions. */
-internal const val START = "(?<![\\p{L}\\d])"
-internal const val END = "(?![\\p{L}\\d])"
-
 private val ONES = listOf("null", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun")
 private val TEENS = listOf(
     "zehn", "elf", "zwölf", "dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn",
@@ -44,8 +40,6 @@ private val ORDINALS: Map<String, Int> = buildMap {
         for (ending in listOf("e", "en", "er")) put(stem + ending, n)
     }
 }
-
-private fun oneOf(words: Collection<String>) = words.sortedByDescending { it.length }.joinToString("|", "(?:", ")")
 
 internal val NUMBER = "(?:\\d{1,3}|${oneOf(NUMBERS.keys)})"
 internal val NUMBER_WORD = oneOf(NUMBERS.keys - "ein")

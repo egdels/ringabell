@@ -50,7 +50,12 @@ data class Reminder(
     @Serializable(InstantText::class) val answered: Instant = Instant.EPOCH,
     /** Kept as a mark, or another device would bring it back. */
     val removed: Boolean = false,
+    /** Of the [sentence], for a device that speaks another one. A text, so that a newer RingABell may know more. */
+    val language: String = Language.GERMAN.code,
 ) {
+    /** The [sentence], with questions where it is not clear. */
+    fun understood(): Draft = understand(sentence, said, Language.of(language))
+
     fun planned(title: String, schedule: Schedule, now: Instant) = copy(
         title = title, schedule = schedule, due = schedule.next(said),
         later = null, waiting = false, again = null, done = null, edited = after(edited, now), named = after(named, now),
@@ -66,7 +71,8 @@ data class Reminder(
         )
     }
 
-    fun said(sentence: String, now: Instant) = copy(sentence = sentence, edited = after(edited, now))
+    fun said(sentence: String, language: Language, now: Instant) =
+        copy(sentence = sentence, language = language.code, edited = after(edited, now))
 
     /** When to ring next; null if it is done or not planned yet. */
     fun wake(now: Instant, zone: ZoneId): Instant? = when {

@@ -3,6 +3,7 @@
 
 package de.schliweb.ringabell.desktop
 
+import de.schliweb.ringabell.core.Language
 import de.schliweb.ringabell.core.Pause
 import de.schliweb.ringabell.core.WavFile
 import java.nio.file.Files
@@ -30,7 +31,7 @@ class Listening(private val recordings: Path) {
     }
 
     /** [onText] and [onEnd] come on the speech thread. */
-    fun start(words: List<String>, onText: (String) -> Unit, onEnd: (Spoken) -> Unit) {
+    fun start(words: List<String>, language: Language, onText: (String) -> Unit, onEnd: (Spoken) -> Unit) {
         stop = false
         val said = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS)
         val name = "${System.currentTimeMillis()}.wav"
@@ -55,14 +56,14 @@ class Listening(private val recordings: Path) {
             var sentence = ""
             var broken: Throwable? = null
             try {
-                val pause = Pause(said)
+                val pause = Pause(said, language)
                 var samples = 0L
                 fun millis() = samples * 1000 / Tinyasr.RATE
                 val audio = generateSequence { pieces.take().takeIf { it !== END } }.onEach {
                     samples += it.size
                     if (pause.over(millis())) stop()
                 }
-                val recogniser = tinyasr ?: Tinyasr(PROGRAM).also { tinyasr = it }
+                val recogniser = recogniser(language)
                 sentence = recogniser.listen(audio, words) {
                     onText(it)
                     pause.heard(it, millis())
@@ -84,7 +85,7 @@ class Listening(private val recordings: Path) {
                     sentence, said, name.takeIf { recorded && !silent },
                     when {
                         problem != null -> problem.message ?: problem.toString()
-                        silent -> "Vom Mikrofon kommt nichts. Ist es angeschlossen und für RingABell erlaubt?"
+                        silent -> say("Vom Mikrofon kommt nichts. Ist es angeschlossen und für RingABell erlaubt?", "Nothing comes from the microphone. Is it connected, and may RingABell use it?")
                         else -> null
                     },
                 ),
@@ -92,11 +93,21 @@ class Listening(private val recordings: Path) {
         }
     }
 
+    /** Only the model of one language stays in memory. */
+    private fun recogniser(language: Language): Tinyasr {
+        tinyasr?.let {
+            if (it.language == language) return it
+            tinyasr = null
+            it.close()
+        }
+        return Tinyasr(PROGRAM, language).also { tinyasr = it }
+    }
+
     private fun record(file: Path, onPiece: (FloatArray) -> Unit) {
         val line = try {
             AudioSystem.getTargetDataLine(AudioFormat(Tinyasr.RATE.toFloat(), 16, 1, true, false))
         } catch (e: IllegalArgumentException) {
-            throw IllegalStateException("Kein Mikrofon gefunden.", e)
+            throw IllegalStateException(say("Kein Mikrofon gefunden.", "No microphone found."), e)
         }
         try {
             line.open()

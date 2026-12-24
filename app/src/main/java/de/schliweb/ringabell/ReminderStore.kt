@@ -7,6 +7,7 @@ import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
 import de.schliweb.ringabell.core.Book
+import de.schliweb.ringabell.core.Language
 import de.schliweb.ringabell.core.Notebook
 import de.schliweb.ringabell.core.Reminder
 import java.io.File
@@ -60,7 +61,8 @@ class ReminderStore(context: Context, private val onChange: () -> Unit) {
 
     fun merge(theirs: List<Reminder>): Boolean = book.merge(theirs)
 
-    fun add(sentence: String, said: LocalDateTime, recording: String?): Reminder = book.add(sentence, said, recording)
+    fun add(sentence: String, said: LocalDateTime, recording: String?, language: Language): Reminder =
+        book.add(sentence, said, recording, language)
 
     fun update(id: Int, change: (Reminder) -> Reminder) = book.update(id, change)
 

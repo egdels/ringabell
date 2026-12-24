@@ -58,7 +58,7 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
 
     init {
         // A failure shows with the first try, which loads again.
-        viewModelScope.launch { runCatching { Speech.prepare(app.assets) } }
+        viewModelScope.launch { runCatching { Speech.prepare(app.assets, Tongue.of(app)) } }
     }
 
     fun start() {
@@ -69,12 +69,13 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
         stop = false
         text = ""
         error = null
+        val language = Tongue.of(app)
         viewModelScope.launch {
             val said = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS)
             val file = File(recordings, "${System.currentTimeMillis()}.wav")
             var sentence = ""
             try {
-                val pause = Pause(said)
+                val pause = Pause(said, language)
                 var samples = 0L
                 fun millis() = samples * 1000 / Speech.RATE
                 coroutineScope {
@@ -83,7 +84,7 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
                         samples += it.size
                         if (pause.over(millis())) stop()
                     }
-                    sentence = Speech.listen(app.assets, audio, likelyWords(reminders.value)) {
+                    sentence = Speech.listen(app.assets, audio, language, likelyWords(reminders.value, language)) {
                         text = it
                         pause.heard(it, millis())
                     }.text
@@ -96,8 +97,8 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
             }
             // Also without a word understood: the recording is there to be heard.
             if (file.length() > WavFile.HEADER) {
-                val id = app.store.add(sentence, said, file.name).id
-                understood(id, understand(sentence, said))
+                val id = app.store.add(sentence, said, file.name, language).id
+                understood(id, understand(sentence, said, language))
                 latest = id
             }
             listening = false
@@ -110,7 +111,7 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
         listening = false
     }
 
-    fun draft(reminder: Reminder): Draft = drafts[reminder.id] ?: understand(reminder.sentence, reminder.said)
+    fun draft(reminder: Reminder): Draft = drafts[reminder.id] ?: reminder.understood()
 
     /** An answer, or the first understanding; without questions left it is planned. */
     fun understood(id: Int, draft: Draft) {
@@ -126,8 +127,9 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
     /** Typed because nothing was understood: may say the time as well. */
     fun typed(reminder: Reminder, text: String) {
         if (reminder.sentence.isNotBlank()) return understood(reminder.id, draft(reminder).withTitle(text))
-        app.store.update(reminder.id) { it.said(text, Instant.now()) }
-        understood(reminder.id, understand(text, reminder.said))
+        val language = Tongue.of(app)
+        app.store.update(reminder.id) { it.said(text, language, Instant.now()) }
+        understood(reminder.id, understand(text, reminder.said, language))
     }
 
     fun sync() {
@@ -170,7 +172,7 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
             playing = reminder.id
         } catch (e: Exception) {
             Log.w("RingABell", "recording cannot be played", e)
-            error = app.getString(R.string.no_recording)
+            error = Tongue.wrap(app).getString(R.string.no_recording)
             silence()
         }
     }

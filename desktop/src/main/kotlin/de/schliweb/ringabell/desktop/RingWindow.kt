@@ -11,7 +11,7 @@ import javax.swing.JFrame
 import javax.swing.JPanel
 
 /** What rings, above all other windows, until it is answered. For every ringing there is a new one. */
-class RingWindow(private val app: App) : JFrame("RingABell klingelt") {
+class RingWindow(private val app: App) : JFrame(say("RingABell klingelt", "RingABell is ringing")) {
     private var shown = emptyList<Reminder>()
     private var warned: String? = null
 
@@ -47,15 +47,15 @@ class RingWindow(private val app: App) : JFrame("RingABell klingelt") {
             val one = column(4)
             one.add(heading(reminder.title))
             reminder.due?.let {
-                val day = if (it.toLocalDate() == LocalDate.now()) "" else it.format(DAY) + ", "
-                one.add(words(day + it.format(TIME) + " Uhr", colour = colours.muted))
+                val day = if (it.toLocalDate() == LocalDate.now()) "" else it.format(formats.day) + ", "
+                one.add(words(day + it.format(formats.time) + say(" Uhr", ""), colour = colours.muted))
             }
             one.add(Box.createVerticalStrut(8))
             one.add(
                 row(
-                    button("Erledigt", main = true) { app.finish(reminder.id) },
-                    button("10 Minuten") { app.later(reminder.id, 10) },
-                    button("1 Stunde") { app.later(reminder.id, 60) },
+                    button(say("Erledigt", "Done"), main = true) { app.finish(reminder.id) },
+                    button(say("10 Minuten", "10 minutes")) { app.later(reminder.id, 10) },
+                    button(say("1 Stunde", "1 hour")) { app.later(reminder.id, 60) },
                 ),
             )
             all.add(one)

@@ -4,6 +4,7 @@
 package de.schliweb.ringabell
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.schliweb.ringabell.core.Language
 import de.schliweb.ringabell.core.understand
 import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
@@ -24,8 +25,15 @@ class UnderstandingOnDeviceTest {
             "Müll am 27.05. um 15, 17, 18 und 19 Uhr." to "Müll 2027-05-27T15:00",
             "Am dritten März um Viertel nach Neunzahnarzt anrufen, abends" to "Zahnarzt anrufen 2027-03-03T21:15",
         )
-        for ((sentence, meaning) in expected) {
-            val draft = understand(sentence, now)
+        val english = mapOf(
+            "Remind me to call mum tomorrow at 3 p.m." to "Call mum 2026-12-25T15:00",
+            "Dentist on January twenty-seventh at quarter past nine in the morning." to "Dentist 2027-01-27T09:15",
+            "Every other Friday at 8 a.m. Cleanup." to "Cleanup 2026-12-25T08:00",
+            "Leave tomorrow at ten to eight in the evening." to "Leave 2026-12-25T19:50",
+            "Tea in an hour and a half." to "Tea 2026-12-24T10:30",
+        )
+        for ((language, sentences) in mapOf(Language.GERMAN to expected, Language.ENGLISH to english)) for ((sentence, meaning) in sentences) {
+            val draft = understand(sentence, now, language)
             assertEquals(sentence, meaning, "${draft.title} ${draft.schedule?.next(now)}")
         }
     }

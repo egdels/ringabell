@@ -39,11 +39,11 @@ fun CorrectDialog(title: String, schedule: Schedule, onDismiss: () -> Unit, onSa
                 val days = new.days
                 if (days is Days.Once) {
                     Caption(stringResource(R.string.field_day))
-                    PickDay(days.date.format(DAY), days.date) { new = new.copy(days = Days.Once(it)) }
+                    PickDay(days.date.format(formats.day), days.date) { new = new.copy(days = Days.Once(it)) }
                 }
                 Caption(stringResource(R.string.field_time))
                 new.times.forEachIndexed { index, time ->
-                    PickTime(time.format(TIME), time) { picked ->
+                    PickTime(time.format(formats.time), time) { picked ->
                         val times = new.times.mapIndexed { i, old -> if (i == index) picked else old }
                         new = new.copy(times = times.distinct().sorted())
                     }

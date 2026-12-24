@@ -3,6 +3,7 @@
 
 package de.schliweb.ringabell.desktop
 
+import de.schliweb.ringabell.core.Language
 import de.schliweb.ringabell.core.Transcript
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
@@ -18,8 +19,8 @@ import java.lang.invoke.MethodHandle
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** German speech to text on this computer. Not thread-safe: one thread uses it. */
-class Tinyasr(program: Path) {
+/** Speech to text on this computer, in one [language]. Not thread-safe: one thread uses it. */
+class Tinyasr(program: Path, val language: Language) : AutoCloseable {
     private val symbols = SymbolLookup.libraryLookup(
         listOf("libtinyasr.dylib", "libtinyasr.so").map(program::resolve).first(Files::exists), Arena.global(),
     )
@@ -35,7 +36,7 @@ class Tinyasr(program: Path) {
         models = Arena.ofConfined().use { arena ->
             val error = arena.allocate(ERROR)
             val loaded = load.invokeWithArguments(
-                arena.allocateFrom(program.resolve("fr-de.tzf").toString()),
+                arena.allocateFrom(program.resolve(language.model).toString()),
                 arena.allocateFrom(program.resolve("silero_vad.onnx").toString()), error, ERROR,
             ) as MemorySegment
             check(loaded != MemorySegment.NULL) { error.getString(0) }
@@ -56,7 +57,7 @@ class Tinyasr(program: Path) {
         val session = Arena.ofConfined().use { arena ->
             val error = arena.allocate(ERROR)
             val session = new.invokeWithArguments(
-                models, arena.allocateFrom("de"), MemorySegment.NULL, 0, 0, error, ERROR,
+                models, arena.allocateFrom(language.code), MemorySegment.NULL, 0, 0, error, ERROR,
             ) as MemorySegment
             check(session != MemorySegment.NULL) { error.getString(0) }
             val title = arena.allocateFrom(words.joinToString(" "))
@@ -84,6 +85,10 @@ class Tinyasr(program: Path) {
         } finally {
             free.invokeWithArguments(session)
         }
+    }
+
+    override fun close() {
+        function("free", null, ADDRESS).invokeWithArguments(models)
     }
 
     companion object {

@@ -12,7 +12,6 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import de.schliweb.ringabell.core.Reminder
-import java.time.format.DateTimeFormatter
 
 /** One notification for every reminder that waits for an answer. */
 object Notices {
@@ -23,9 +22,10 @@ object Notices {
     private const val LOUD = "ringing-by-system"
 
     fun createChannels(context: Context) {
-        val quiet = NotificationChannel(QUIET, context.getString(R.string.channel), NotificationManager.IMPORTANCE_HIGH)
+        val texts = Tongue.wrap(context)
+        val quiet = NotificationChannel(QUIET, texts.getString(R.string.channel), NotificationManager.IMPORTANCE_HIGH)
         quiet.setSound(null, null)
-        val loud = NotificationChannel(LOUD, context.getString(R.string.channel_loud), NotificationManager.IMPORTANCE_HIGH)
+        val loud = NotificationChannel(LOUD, texts.getString(R.string.channel_loud), NotificationManager.IMPORTANCE_HIGH)
         val alarm = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
         loud.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), alarm)
         loud.enableVibration(true)
@@ -40,6 +40,7 @@ object Notices {
         Notification.Builder(context, QUIET).setSmallIcon(R.drawable.ic_bell).build()
 
     fun of(context: Context, reminder: Reminder, loud: Boolean = false): Notification {
+        val texts = Tongue.wrap(context)
         val screen = PendingIntent.getActivity(
             context, 1, Intent(context, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE,
@@ -49,15 +50,15 @@ object Notices {
         return Notification.Builder(context, if (loud) LOUD else QUIET)
             .setSmallIcon(R.drawable.ic_bell)
             .setContentTitle(reminder.title)
-            .setContentText(reminder.due?.format(TIME))
+            .setContentText(reminder.due?.format(Tongue.formats(context).time))
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setContentIntent(screen)
             .setFullScreenIntent(screen, true)
-            .addAction(action(context.getString(R.string.done), 0))
-            .addAction(action(context.getString(R.string.later_10), 10))
-            .addAction(action(context.getString(R.string.later_60), 60))
+            .addAction(action(texts.getString(R.string.done), 0))
+            .addAction(action(texts.getString(R.string.later_10), 10))
+            .addAction(action(texts.getString(R.string.later_60), 60))
             .build()
             .apply { if (loud) flags = flags or Notification.FLAG_INSISTENT }
     }
@@ -70,6 +71,4 @@ object Notices {
         for (id in shown - waiting.map { it.id }.toSet()) manager.cancel(id)
         for (reminder in waiting) if (reminder.id != except) manager.notify(reminder.id, of(context, reminder, loud))
     }
-
-    val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 }

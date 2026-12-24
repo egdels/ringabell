@@ -85,9 +85,11 @@ val buildTinyasr = tasks.register<BuildTinyasrTask>("buildTinyasr") {
 val stage = tasks.register<StageTask>("stage") {
     jars.from(tasks.jar, configurations.runtimeClasspath)
     libraries.from(buildTinyasr.map { task -> task.outputDirectory.asFileTree.matching { include("libtinyasr.*") } })
-    models.from(tinyasr.resolve("models/fr-de.tzf.gz"), tinyasr.resolve("models/silero_vad.onnx.gz"))
+    models.from(tinyasr.resolve("models/fr-de.tzf.gz"), tinyasr.resolve("models/en-es-it-pt.tzf.gz"),
+        tinyasr.resolve("models/silero_vad.onnx.gz"))
     texts.from(
-        rootDir.resolve("help/HELP-desktop.de.md"), rootDir.resolve("PRIVACY.de.md"),
+        rootDir.resolve("help/HELP-desktop.de.md"), rootDir.resolve("help/HELP-desktop.en.md"),
+        rootDir.resolve("PRIVACY.de.md"), rootDir.resolve("PRIVACY.en.md"),
         rootDir.resolve("OPEN-SOURCE-LICENSES.md"), rootDir.resolve("LICENSE"),
         layout.projectDirectory.file("icon/ringabell.png"),
     )

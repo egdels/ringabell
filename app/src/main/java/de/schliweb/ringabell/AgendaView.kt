@@ -25,8 +25,6 @@ import de.schliweb.ringabell.core.Days
 import de.schliweb.ringabell.core.Entry
 import de.schliweb.ringabell.core.Section
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** One item of the list on the main screen. */
 sealed interface Line {
@@ -62,8 +60,8 @@ fun HeaderView(line: Line.Header, today: LocalDate, showDone: Boolean, onDone: (
     val text = when (line.section) {
         Section.ASKS -> stringResource(R.string.section_asks)
         Section.NOW -> stringResource(R.string.section_now)
-        Section.TODAY -> stringResource(R.string.section_today, today.format(LONG_DAY))
-        Section.TOMORROW -> stringResource(R.string.section_tomorrow, today.plusDays(1).format(LONG_DAY))
+        Section.TODAY -> stringResource(R.string.section_today, today.format(formats.dayWithoutYear))
+        Section.TOMORROW -> stringResource(R.string.section_tomorrow, today.plusDays(1).format(formats.dayWithoutYear))
         Section.LATER -> stringResource(R.string.section_later)
         Section.DONE ->
             stringResource(if (showDone) R.string.section_done_open else R.string.section_done, line.count)
@@ -103,10 +101,10 @@ fun EntryView(line: Line.Item, today: LocalDate) {
     val entry = line.entry
     val reminder = entry.reminder
     val done = line.section == Section.DONE
-    val time = entry.time?.format(TIME).orEmpty()
+    val time = entry.time?.format(formats.time).orEmpty()
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val notes = listOfNotNull(
-        if (line.section == Section.LATER) stringResource(R.string.day_time, entry.time?.format(SHORT_DAY).orEmpty(), time) else null,
+        if (line.section == Section.LATER) stringResource(R.string.day_time, entry.time?.format(formats.shortDay).orEmpty(), time) else null,
         when {
             !entry.next -> stringResource(R.string.again)
             reminder.later != null -> stringResource(R.string.put_off)
@@ -114,11 +112,11 @@ fun EntryView(line: Line.Item, today: LocalDate) {
         },
         if (!done && entry.next && reminder.schedule?.days !is Days.Once) stringResource(R.string.repeats) else null,
         // It may ring since yesterday.
-        entry.time?.takeIf { line.section == Section.NOW && it.toLocalDate() != today }?.format(DAY),
+        entry.time?.takeIf { line.section == Section.NOW && it.toLocalDate() != today }?.format(formats.day),
     )
     Row {
         if (line.section != Section.LATER) {
-            Text(if (done) "✓" else time, Modifier.widthIn(min = if (done) 32.dp else 64.dp), color = muted, style = MaterialTheme.typography.bodyLarge)
+            Text(if (done) "✓" else time, Modifier.widthIn(min = if (done) 32.dp else if (formats.twelve) 80.dp else 64.dp), color = muted, style = MaterialTheme.typography.bodyLarge)
         }
         Column {
             Text(
@@ -130,5 +128,3 @@ fun EntryView(line: Line.Item, today: LocalDate) {
     }
 }
 
-private val LONG_DAY = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)
-private val SHORT_DAY = DateTimeFormatter.ofPattern("EE d. MMMM yyyy", Locale.GERMAN)

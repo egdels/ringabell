@@ -3,6 +3,7 @@
 
 package de.schliweb.ringabell
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -30,6 +31,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Over the lock screen while something rings or waits. */
 class RingActivity : ComponentActivity() {
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Tongue.wrap(base))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
@@ -48,7 +51,7 @@ class RingActivity : ComponentActivity() {
                         for (reminder in waiting) {
                             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Text(
-                                    reminder.due?.format(Notices.TIME).orEmpty(),
+                                    reminder.due?.format(formats.time).orEmpty(),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.displayMedium,
                                 )

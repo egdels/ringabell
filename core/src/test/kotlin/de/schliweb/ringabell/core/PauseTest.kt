@@ -9,7 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PauseTest {
-    private val pause = Pause(LocalDateTime.of(2026, 12, 24, 9, 0))
+    private val pause = Pause(LocalDateTime.of(2026, 12, 24, 9, 0), Language.GERMAN)
 
     @Test
     fun endsSoonWhenAllIsSaid() {
@@ -22,7 +22,7 @@ class PauseTest {
     fun waitsWhileSomethingIsMissing() {
         // No title, no time, and seven in the morning or in the evening.
         for (text in listOf("Morgen um 15 Uhr.", "Zahnarzt morgen.", "Zahnarzt morgen um sieben Uhr.")) {
-            val pause = Pause(LocalDateTime.of(2026, 12, 24, 9, 0))
+            val pause = Pause(LocalDateTime.of(2026, 12, 24, 9, 0), Language.GERMAN)
             pause.heard(text, 1_000)
             assertFalse(pause.over(10_900), text)
             assertTrue(pause.over(11_000), text)

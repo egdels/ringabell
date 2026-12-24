@@ -37,22 +37,27 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import de.schliweb.ringabell.core.Language
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** The texts behind the menu; the build copies them into the assets (see app/build.gradle.kts). */
-enum class Page(val asset: String, val title: Int) {
-    HELP("docs/HELP.md", R.string.menu_help),
-    PRIVACY("docs/PRIVACY.md", R.string.menu_privacy),
-    LICENSES("docs/LICENSES.md", R.string.menu_licenses),
+enum class Page(private val file: String, val title: Int) {
+    HELP("HELP", R.string.menu_help),
+    PRIVACY("PRIVACY", R.string.menu_privacy),
+    LICENSES("LICENSES", R.string.menu_licenses);
+
+    /** The licenses are in English only. */
+    fun asset(language: Language) = if (this == LICENSES) "docs/$file.md" else "docs/$file.${language.code}.md"
 }
 
 /** A Markdown file from the assets, shown as a scrolling dialog. Taken over from Crate. */
 @Composable
 fun PageDialog(page: Page, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val language = formats.language
     val document by produceState<List<MarkdownBlock>>(initialValue = emptyList(), page) {
-        value = withContext(Dispatchers.IO) { loadBlocks(context, page.asset) }
+        value = withContext(Dispatchers.IO) { loadBlocks(context, page.asset(language)) }
     }
     // A plain Dialog with its own layout: AlertDialog sizes its text slot
     // to the content and fights a fixed height, and its default width

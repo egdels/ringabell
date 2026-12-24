@@ -130,9 +130,10 @@ class MergeTest {
     @Test
     fun shortNounsAreLearnedToo() {
         val heard = Reminder(1, "O in einer Stunde.", said, uid = "a").planned("O", once, start)
-        assertEquals(listOf("Tee"), likelyWords(listOf(heard)))
-        assertEquals(listOf("Oma", "Tee"), likelyWords(listOf(heard.corrected("Oma auf dem Hof", once, minute(1), zone))).minus("Hof"))
-        assertEquals(listOf("Tee"), likelyWords(listOf(heard.corrected("Tee", once, minute(1), zone))))
+        assertEquals(listOf("Tee"), likelyWords(listOf(heard), Language.GERMAN))
+        assertEquals(listOf("tea"), likelyWords(listOf(heard), Language.ENGLISH))
+        assertEquals(listOf("Oma", "Tee"), likelyWords(listOf(heard.corrected("Oma auf dem Hof", once, minute(1), zone)), Language.GERMAN).minus("Hof"))
+        assertEquals(listOf("Tee"), likelyWords(listOf(heard.corrected("Tee", once, minute(1), zone)), Language.GERMAN))
         assertEquals(emptyList(), correctedWords(listOf(heard.corrected("mit den an", once, minute(1), zone))))
     }
 
@@ -196,5 +197,17 @@ class MergeTest {
             val end = devices.map { mine -> last.shuffled(random).fold(mine, ::merged) }
             assertEquals(1, end.map(::export).toSet().size, "seed $seed")
         }
+    }
+
+    /** A sentence stays what it was said in, also past a device whose RingABell does not know languages yet. */
+    @Test
+    fun remindersKeepTheirLanguage() {
+        val english = Reminder(1, "Dentist tomorrow at 3 pm", said, uid = "a", language = "en")
+        assertEquals("Dentist", imported(export(listOf(english))).single().understood().title)
+        val old = english.copy(language = Reminder(sentence = "", said = said).language)
+        assertEquals("en", merged(listOf(old), listOf(english)).single().language)
+        assertEquals("en", merged(listOf(english), listOf(old)).single().language)
+        // And nothing changes for files written before there were any.
+        assertEquals(false, "language" in export(listOf(old)))
     }
 }
