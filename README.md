@@ -40,7 +40,8 @@ NDK 28.0.13004108 and [cargo-ndk](https://github.com/bbqsrc/cargo-ndk).
 
 - **Android** (10 and newer): `./gradlew :app:assembleDebug`
 - **Desktop**, on the system it is for: `./gradlew :desktop:stage`, then
-  `scripts/package-desktop.sh desktop/build/stage OUT`
+  `scripts/package-desktop.sh desktop/build/stage OUT`. Without the Android SDK, add
+  `--configure-on-demand`.
 - **Tests:** `./gradlew :core:test :desktop:test`
 
 ## Parts
