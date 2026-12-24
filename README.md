@@ -29,6 +29,20 @@ silicon; on Linux only on ARM, in a container without sound. A computer rings on
 switched on and the program is running. Do not rely on RingABell alone for anything that matters,
 such as medicine.
 
+## Checking a download
+
+The packages for macOS and Linux are not signed, so check them before installing. Every release has
+`SHA256SUMS` and a proof that GitHub built the files from this repository:
+
+    gh attestation verify <file> --repo egdels/ringabell \
+        --signer-workflow egdels/ringabell/.github/workflows/release.yml --source-ref refs/tags/v<version>
+    sha256sum --check --ignore-missing SHA256SUMS
+
+Android checks by itself that an update comes from the same author as the version before. For the first
+installation compare the certificate with `app/certificate.sha256`:
+
+    apksigner verify --print-certs RingABell-<version>.apk
+
 ## Building
 
 Get the source with tinyasr, which is a submodule and large because of its models (about 1.3 GB):
