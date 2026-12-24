@@ -1,5 +1,7 @@
 # RingABell
 
+[![Build](https://github.com/egdels/ringabell/actions/workflows/build.yml/badge.svg)](https://github.com/egdels/ringabell/actions/workflows/build.yml)
+
 Say what you must not forget, and RingABell rings until you say that it is done. For Android, macOS
 and Linux. Everything happens on your device: no account, no cloud, no network access. It speaks and
 understands English and German. GPL-3.0-or-later.

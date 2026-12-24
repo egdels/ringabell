@@ -227,6 +227,16 @@ class DesktopTest {
         }
     }
 
+    /** The library fits this computer, and every model is there. */
+    @Test
+    fun hearsNothingInSilence() {
+        for (language in Language.entries) {
+            Tinyasr(PROGRAM, language).use {
+                assertEquals("", it.listen(generateSequence { FloatArray(Tinyasr.RATE / 10) }.take(20), listOf("Tee")) {})
+            }
+        }
+    }
+
     /** RINGABELL_SPEECH_DE and _EN: folders with WAV files named after what is said in them; none is in the repository. */
     @Test
     fun understandsSpeech() {

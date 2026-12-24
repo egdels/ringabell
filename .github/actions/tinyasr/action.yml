@@ -1,0 +1,25 @@
+name: Get tinyasr and Rust
+description: >-
+  Fetches the submodule in the state this repository names, but only the models RingABell uses: with
+  all of them it is 1.3 GB. And one fixed version of Rust.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        commit=$(git rev-parse HEAD:external/tinyasr)
+        url=$(git config -f .gitmodules submodule.external/tinyasr.url)
+        git init -q external/tinyasr
+        cd external/tinyasr
+        git remote add origin "$url"
+        git sparse-checkout set --no-cone '/*' '!/models/*' \
+          /models/fr-de.tzf.gz /models/en-es-it-pt.tzf.gz /models/silero_vad.onnx.gz
+        git fetch -q --depth 1 --filter=blob:none origin "$commit"
+        git checkout -q FETCH_HEAD
+        test "$(git rev-parse HEAD)" = "$commit"
+        du -sh .
+    - shell: bash
+      run: |
+        rustup toolchain install 1.96.0 --profile minimal --no-self-update
+        rustup default 1.96.0
