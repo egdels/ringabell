@@ -18,7 +18,7 @@ val tinyasrLibs = layout.buildDirectory.dir("tinyasr")
 
 android {
     namespace = "de.schliweb.ringabell"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         applicationId = "de.schliweb.ringabell"
