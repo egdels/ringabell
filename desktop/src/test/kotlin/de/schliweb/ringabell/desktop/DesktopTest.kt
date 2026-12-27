@@ -104,6 +104,11 @@ class DesktopTest {
     fun startsWithTheLogin() {
         assertTrue("<string>/A&amp;B/RingABell</string><string>--hidden</string>" in Autostart.agent("/A&B/RingABell"))
         assertTrue("Exec=\"/opt/ring a \\\"bell\\\"\" --hidden" in Autostart.entry("/opt/ring a \"bell\""))
+        // What it starts is read back, to see whether that is still there.
+        for (program in listOf("/Applications/RingABell.app/Contents/MacOS/RingABell", "/A&B/Ring <A> Bell", "/opt/ring a \"bell\" 100%\\x")) {
+            assertEquals(program, Autostart.started(if (MAC) Autostart.agent(program) else Autostart.entry(program)))
+        }
+        assertEquals(null, Autostart.started("something else"))
     }
 
     @Test

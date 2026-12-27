@@ -23,12 +23,27 @@ object Autostart {
 
     private fun text(program: String) = if (MAC) agent(program) else entry(program)
 
-    /** The program was moved or renamed since: the login would start nothing. */
+    /** The program that [text] starts; null if it is not one of ours. */
+    internal fun started(text: String): String? =
+        if (MAC) {
+            Regex("<array><string>(.*?)</string>").find(text)?.groupValues?.get(1)?.replace("&lt;", "<")?.replace("&amp;", "&")
+        } else {
+            Regex("(?m)^Exec=\"(.*)\" ").find(text)?.groupValues?.get(1)?.replace("%%", "%")?.replace(Regex("\\\\(.)"), "$1")
+        }
+
+    /**
+     * The program was moved or renamed since: the login would start nothing. Only then; a second copy
+     * that somebody tries out leaves the first one its place.
+     */
     fun repair() {
         val program = program ?: return
         try {
-            if (Files.exists(file) && Files.readString(file) != text(program)) Files.writeString(file, text(program))
+            if (!Files.exists(file)) return
+            val old = started(Files.readString(file)) ?: return
+            if (old != program && !Files.exists(Path.of(old))) Files.writeString(file, text(program))
         } catch (e: java.io.IOException) {
+            System.err.println("autostart cannot be repaired: $e")
+        } catch (e: java.nio.file.InvalidPathException) {
             System.err.println("autostart cannot be repaired: $e")
         }
     }
