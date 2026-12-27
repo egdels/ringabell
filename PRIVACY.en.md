@@ -28,7 +28,9 @@ too, runs entirely on your device.
   that can be read after a restart and before the first unlocking, so that the
   alarms work then.
 - **Settings**: the folder for several devices, a random identifier of this
-  device, and the language if you have chosen one.
+  device, and the language if you have chosen one. If you have set a password
+  for the folder, not the password is kept there but the key worked out from
+  it, locked with the system's key store.
 - **A copy kept aside**: if the file with the reminders cannot be read one
   day, RingABell does not overwrite it but keeps it in the same place under
   another name. It disappears with the app; on the computer you delete it
@@ -45,8 +47,12 @@ and device transfer.
   locked device.
 - **In the folder for several devices**: only if you choose such a folder, the
   app puts a file with all reminders there, including those that are done, and
-  reads the files of your other devices. It is not encrypted: whoever can read
-  the folder can read the reminders. Recordings are not in it. The folder is
+  reads the files of your other devices. Without a password it is not
+  encrypted: whoever can read the folder can read the reminders. With a
+  password that you enter there, its content is encrypted (AES-256-GCM); what
+  stays visible is the name of the file with the identifier of the device,
+  its size and when it was changed. Whoever has the file can try passwords:
+  choose a long one. Recordings are not in it. The folder is
   not transferred by RingABell but by the app that you have set up for it; its
   own privacy policy applies.
 
@@ -73,7 +79,7 @@ and device transfer.
 - RingABell stores the same as on the phone in your user folder: on macOS in
   `~/Library/Application Support/RingABell`, on Linux in
   `~/.local/share/ringabell`. Programs that you start, and your backup, can
-  read these files.
+  read these files, also the key for the folder if you have set a password.
 - If you switch on **Start at login**, RingABell puts a small file for it in
   your user folder.
 - When you delete the program, these files stay; delete the folder yourself.

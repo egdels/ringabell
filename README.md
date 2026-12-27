@@ -17,7 +17,7 @@ understands English and German. GPL-3.0-or-later.
 - **Several devices** can share their reminders through a folder that another program keeps equal,
   for example [SambaLite](https://github.com/egdels/sambalite). All of them ring. What is done,
   corrected or deleted on one is so on the others, as soon as the folder has been synchronised. The
-  files in that folder are not encrypted.
+  files in that folder can be sealed with a password that all the devices know.
 
 The speech recognition is [tinyasr](https://github.com/dkaraush/tinyasr) with its models for English and
 German. English has only been tried with computer voices so far.

@@ -182,6 +182,31 @@ fun heading(text: String) = words(text, size = 6f, bold = true)
 /** Small and grey: what stands below it, or something nobody has to read. */
 fun caption(text: String) = words(text, size = -2f, colour = colours.muted)
 
+/** About [SyncState.locked]. */
+fun locked(file: String, sealed: Boolean) = notice(
+    if (sealed) {
+        say(
+            "Die Datei $file im gemeinsamen Ordner ist mit einem anderen Kennwort verschlüsselt. Die Änderungen ihres Geräts fehlen hier. Gib auf allen Geräten dasselbe Kennwort ein.",
+            "The file $file in the shared folder is sealed with another password. The changes of its device are missing here. Enter the same password on all devices.",
+        )
+    } else {
+        say(
+            "Die Datei $file im gemeinsamen Ordner ist verschlüsselt. Die Änderungen ihres Geräts fehlen hier, bis du unter „Mehrere Geräte“ das Kennwort eingibst.",
+            "The file $file in the shared folder is sealed. The changes of its device are missing here until you enter the password under \"Several devices\".",
+        )
+    },
+    colours.error,
+)
+
+/** About [SyncState.unsealed]. */
+fun unsealed(file: String) = notice(
+    say(
+        "Die Datei $file im gemeinsamen Ordner ist nicht verschlüsselt und wird deshalb nicht gelesen. Gib auf ihrem Gerät das Kennwort ein; ein Gerät mit einer älteren Version braucht zuerst die neue.",
+        "The file $file in the shared folder is not sealed and therefore not read. Enter the password on its device; a device with an older version needs the new one first.",
+    ),
+    colours.error,
+)
+
 /** About [SyncState.newer]. */
 fun newer(file: String) = notice(
     say(

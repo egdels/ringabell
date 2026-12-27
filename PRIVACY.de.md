@@ -29,7 +29,10 @@ auf deinem Gerät.
   Speicherbereich der App, der schon nach einem Neustart und vor dem ersten
   Entsperren lesbar ist, damit die Alarme dann funktionieren.
 - **Einstellungen**: der Ordner für mehrere Geräte, eine zufällige Kennung
-  dieses Geräts und die Sprache, falls du eine gewählt hast.
+  dieses Geräts und die Sprache, falls du eine gewählt hast. Hast du ein
+  Kennwort für den Ordner gesetzt, liegt nicht das Kennwort dort, sondern
+  der daraus berechnete Schlüssel, verschlossen mit dem Schlüsselspeicher
+  des Systems.
 - **Eine beiseitegelegte Kopie**: Lässt sich die Datei mit den Erinnerungen
   einmal nicht lesen, überschreibt RingABell sie nicht, sondern bewahrt sie
   am selben Ort unter einem anderen Namen auf. Sie verschwindet mit der App;
@@ -46,9 +49,13 @@ Datensicherung und der Geräteübertragung von Android ausgenommen.
   einschaltest, spielt das Gerät beim Klingeln deine Aufnahme laut ab.
 - **Im Ordner für mehrere Geräte**: Nur wenn du einen solchen Ordner
   wählst, legt die App dort eine Datei mit allen Erinnerungen ab, auch mit
-  den erledigten, und liest die Dateien deiner anderen Geräte. Sie ist nicht
-  verschlüsselt: Wer den Ordner lesen kann, kann auch die Erinnerungen
-  lesen. Tonaufnahmen sind nicht darin. Den Ordner überträgt nicht
+  den erledigten, und liest die Dateien deiner anderen Geräte. Ohne Kennwort
+  ist sie nicht verschlüsselt: Wer den Ordner lesen kann, kann auch die
+  Erinnerungen lesen. Mit einem Kennwort, das du dort eingibst, ist ihr
+  Inhalt verschlüsselt (AES-256-GCM); sichtbar bleiben der Name der Datei
+  mit der Kennung des Geräts, ihre Größe und wann sie geändert wurde. Wer
+  die Datei hat, kann Kennwörter durchprobieren: Wähle ein langes.
+  Tonaufnahmen sind nicht darin. Den Ordner überträgt nicht
   RingABell, sondern die App, die du dafür eingerichtet hast; für sie gilt
   deren Datenschutzerklärung.
 
@@ -77,7 +84,8 @@ Datensicherung und der Geräteübertragung von Android ausgenommen.
 - RingABell speichert dasselbe wie auf dem Handy in deinem Benutzerordner:
   unter macOS in `~/Library/Application Support/RingABell`, unter Linux in
   `~/.local/share/ringabell`. Programme, die du startest, und deine
-  Datensicherung können diese Dateien lesen.
+  Datensicherung können diese Dateien lesen, auch den Schlüssel für den
+  Ordner, falls du ein Kennwort gesetzt hast.
 - Schaltest du **Beim Anmelden starten** ein, legt RingABell dafür eine
   kleine Datei in deinem Benutzerordner an.
 - Löschst du das Programm, bleiben diese Dateien; lösche den Ordner selbst.

@@ -93,4 +93,9 @@ Everything happens on your phone, without the internet.
 - So a reminder at short notice may ring only on the device you spoke to.
 - If a file in the folder is damaged, it is not used. If it stays so,
   RingABell tells you which one. Nothing is lost on any device.
+- With a **password** under **Several devices** the files in the folder are
+  sealed. Enter the same one on all devices; all of them need a version that
+  can do this. A device without the password is no longer read, and
+  RingABell tells you which one. If you forget the password, set a new one
+  on all devices.
 - Recordings are not synchronised.

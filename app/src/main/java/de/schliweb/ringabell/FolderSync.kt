@@ -15,11 +15,14 @@ import android.os.UserManager
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.util.Log
-import de.schliweb.ringabell.core.Newer
+import de.schliweb.ringabell.core.FolderKey
+import de.schliweb.ringabell.core.Locked
+import de.schliweb.ringabell.core.Shared
+import de.schliweb.ringabell.core.shared
+import de.schliweb.ringabell.core.sharedFile
+import de.schliweb.ringabell.core.sharedName
 import de.schliweb.ringabell.core.PATIENCE
-import de.schliweb.ringabell.core.Reminder
 import de.schliweb.ringabell.core.export
-import de.schliweb.ringabell.core.imported
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -42,23 +45,30 @@ data class SyncState(
     val folder: String?, val read: LocalTime? = null, val others: Int = 0, val failed: Boolean = false, val broken: String? = null,
     /** A file that a newer RingABell wrote. */
     val newer: String? = null,
+    /** A file that is sealed with a password this device does not have. */
+    val locked: String? = null,
+    /** A file that is not sealed though this device has a password: not read. */
+    val unsealed: String? = null,
+    /** Whether what this device writes is sealed. */
+    val sealed: Boolean = false,
 )
 
-private class SharedFile(val uri: Uri, val name: String, val changed: Long)
+private class SharedFile(val uri: Uri, val name: String, val changed: Long, val device: String, val sealed: Boolean)
 
 /**
  * The same reminders on several devices, through a folder that another app keeps
  * equal. Every device writes one file of its own with all it knows and reads the
  * others'. The files are only copies: what counts is in [ReminderStore]. An app
  * that puts an old copy back does no harm, the next run writes the file again.
+ * With a password the files are sealed, and only sealed ones are read.
  */
 object FolderSync {
     private const val FOLDER = "folder"
     private const val DEVICE = "device"
+    private const val KEY = "key"
     private const val PERIODIC = 1
     private const val SOON = 2
     private const val ACCESS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-    private val FILE = Regex("ringabell-([0-9a-f]{12})\\.json")
 
     private val mutex = Mutex()
     private val current = MutableStateFlow(SyncState(null))
@@ -72,6 +82,11 @@ object FolderSync {
     private fun folder(context: Context): Uri? =
         if (unlocked(context)) preferences(context).getString(FOLDER, null)?.let(Uri::parse) else null
 
+    /** In the app's own storage, sealed by the system's key store. */
+    private fun key(context: Context): FolderKey? = FolderKey.of(Vault.open(preferences(context).getString(KEY, null)))
+
+    fun sealed(context: Context): Boolean = unlocked(context) && key(context) != null
+
     /** Null: no more. The files in the folder stay. */
     fun choose(context: Context, folder: Uri?) {
         val resolver = context.contentResolver
@@ -84,8 +99,42 @@ object FolderSync {
         }
         if (folder != null) resolver.takePersistableUriPermission(folder, ACCESS)
         preferences(context).edit().putString(FOLDER, folder?.toString()).apply()
-        current.value = SyncState(folder?.let(::name))
+        current.value = SyncState(folder?.let(::name), sealed = sealed(context))
         schedule(context)
+    }
+
+    /** What is wrong with a password. */
+    enum class Refused { NO_FOLDER, OTHER_PASSWORD, UNREACHABLE }
+
+    /**
+     * Seals what goes into the folder with [password]; null: no more. Working out the key takes a moment.
+     * Returns what is wrong, or null.
+     */
+    suspend fun protect(context: Context, password: String?): Refused? {
+        val refused = withContext(Dispatchers.IO) {
+            mutex.withLock {
+                try {
+                    val new = when {
+                        password == null -> null
+                        else -> {
+                            val folder = folder(context) ?: return@withLock Refused.NO_FOLDER
+                            // With the salt of the files that are there, so that all devices have the same key.
+                            FolderKey.of(password, list(context, folder).filter { it.sealed }.mapNotNull { bytes(context, it.uri) })
+                        }
+                    }
+                    preferences(context).edit().putString(KEY, new?.let { Vault.seal(it.toString()) }).commit()
+                    null
+                } catch (_: Locked) {
+                    Refused.OTHER_PASSWORD
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    Log.w("RingABell", "folder not reachable", e)
+                    Refused.UNREACHABLE
+                }
+            }
+        }
+        if (refused == null) run(context)
+        return refused
     }
 
     private fun name(folder: Uri) =
@@ -114,28 +163,31 @@ object FolderSync {
     suspend fun run(context: Context) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val folder = folder(context) ?: return@withLock
+            val key = key(context)
             try {
                 val files = list(context, folder)
                 val own = device(context)
-                val newer = mutableListOf<String>()
-                val read = files.mapValues { (_, file) -> read(context, file) { newer.add(file.name) } }
                 // This device's own file as well: after a reset, or with a copy of this device, it knows more than the device.
-                val theirs = read.values.filterNotNull()
+                val read = files.associateWith { read(context, it, key) }
                 val late = System.currentTimeMillis() - PATIENCE.toMillis()
-                val broken = files.filter { (device, file) ->
-                    device != own && read[device] == null && file.name !in newer && file.changed < late
-                }.values.minOfOrNull { it.name }
+                fun named(what: Shared, old: Boolean = false) = read.filter { (file, result) ->
+                    file.device != own && result === what && (!old || file.changed < late)
+                }.keys.minOfOrNull { it.name }
+                val theirs = read.values.filterIsInstance<Shared.Read>().flatMap { it.reminders }
                 // The job this runs in ends when the change asks for the next one: the bell is silenced all the same.
-                if (context.store.merge(theirs.flatten())) withContext(NonCancellable + Dispatchers.Main) { RingService.refresh(context) }
+                if (context.store.merge(theirs)) withContext(NonCancellable + Dispatchers.Main) { RingService.refresh(context) }
                 // Removed on another device: the recording here goes as well.
                 for (name in context.store.dropRecordings()) File(File(context.filesDir, "recordings"), name).delete()
-                write(context, folder, files[own]?.uri, "ringabell-$own.json")
-                val others = read.count { (device, reminders) -> device != own && reminders != null }
-                current.value = SyncState(name(folder), LocalTime.now(), others, broken = broken, newer = newer.minOrNull())
+                write(context, folder, files.filter { it.device == own }, own, key)
+                val others = read.filter { (file, result) -> file.device != own && result is Shared.Read }.keys.map { it.device }.distinct().size
+                current.value = SyncState(
+                    name(folder), LocalTime.now(), others, broken = named(Shared.Broken, old = true), newer = named(Shared.Newer),
+                    locked = named(Shared.Locked), unsealed = named(Shared.Unsealed), sealed = key != null,
+                )
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.w("RingABell", "folder not reachable", e)
-                current.value = SyncState(name(folder), failed = true)
+                current.value = SyncState(name(folder), failed = true, sealed = key != null)
             }
         }
     }
@@ -148,55 +200,58 @@ object FolderSync {
         }
     }
 
-    /** The devices' files by device. */
-    private fun list(context: Context, folder: Uri): Map<String, SharedFile> {
+    /** The devices' files: a device has two while it changes from one kind to the other. */
+    private fun list(context: Context, folder: Uri): List<SharedFile> {
         val children =
             DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
         val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_LAST_MODIFIED)
         val cursor = context.contentResolver.query(children, columns, null, null, null) ?: throw FileNotFoundException()
         return cursor.use {
-            buildMap {
+            buildList {
                 while (it.moveToNext()) {
-                    val device = FILE.matchEntire(it.getString(1).orEmpty())?.groupValues?.get(1) ?: continue
+                    val name = it.getString(1).orEmpty()
+                    val (device, sealed) = sharedFile(name) ?: continue
                     val uri = DocumentsContract.buildDocumentUriUsingTree(folder, it.getString(0))
-                    put(device, SharedFile(uri, it.getString(1), it.getLong(2)))
+                    add(SharedFile(uri, name, it.getLong(2), device, sealed))
                 }
             }
         }
     }
 
-    /** Null if it cannot be read, perhaps because it is just being written: the next run sees it. */
-    private fun read(context: Context, file: SharedFile, onNewer: () -> Unit): List<Reminder>? = try {
-        text(context, file.uri)?.let(::imported)
+    /** [Shared.Broken] if it cannot be read, perhaps because it is just being written: the next run sees it. */
+    private fun read(context: Context, file: SharedFile, key: FolderKey?): Shared = try {
+        (bytes(context, file.uri)?.let { shared(it, key) } ?: Shared.Broken).also {
+            // Without anything of what is in it: it may be a reminder.
+            if (it !is Shared.Read) Log.w("RingABell", "not read: ${file.name}: $it")
+        }
     } catch (e: IOException) {
         Log.w("RingABell", "not readable: ${file.name}", e)
-        null
-    } catch (e: Newer) {
-        Log.w("RingABell", "from a newer RingABell: ${file.name}")
-        onNewer()
-        null
-    } catch (e: IllegalArgumentException) {
-        // Without the text of the failure: it may quote a reminder.
-        Log.w("RingABell", "not understood: ${file.name}: ${e.javaClass.name}")
-        null
+        Shared.Broken
     }
 
-    private fun text(context: Context, uri: Uri): String? =
-        context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+    private fun bytes(context: Context, uri: Uri): ByteArray? =
+        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
 
-    private fun write(context: Context, folder: Uri, existing: Uri?, name: String) {
+    /** [existing]: what this device has in the folder now. */
+    private fun write(context: Context, folder: Uri, existing: List<SharedFile>, own: String, key: FolderKey?) {
         val text = export(context.store.reminders.value)
-        // Unchanged files are left alone, or the devices would wake each other for ever.
-        if (existing != null && text(context, existing) == text) return
         val resolver = context.contentResolver
-        val file = existing ?: DocumentsContract.createDocument(
-            resolver,
-            DocumentsContract.buildDocumentUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder)),
-            "application/json", name,
-        ) ?: throw IOException("cannot create $name")
-        (resolver.openOutputStream(file, "wt") ?: throw IOException("cannot write $name")).use {
-            it.write(text.toByteArray())
+        val name = sharedName(own, key != null)
+        val there = existing.firstOrNull { it.sealed == (key != null) }
+        // Unchanged files are left alone, or the devices would wake each other for ever.
+        val same = there?.let { bytes(context, it.uri) }?.let { if (key == null) it.contentEquals(text.toByteArray()) else key.holds(it, text) } == true
+        if (!same) {
+            val file = there?.uri ?: DocumentsContract.createDocument(
+                resolver,
+                DocumentsContract.buildDocumentUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder)),
+                if (key == null) "application/json" else "application/octet-stream", name,
+            ) ?: throw IOException("cannot create $name")
+            (resolver.openOutputStream(file, "wt") ?: throw IOException("cannot write $name")).use {
+                it.write(if (key == null) text.toByteArray() else key.seal(text))
+            }
         }
+        // What this device wrote in the other kind must not stay: it could be read, or is out of date.
+        for (other in existing.filter { it.sealed != (key != null) }) DocumentsContract.deleteDocument(resolver, other.uri)
     }
 }
 

@@ -52,4 +52,9 @@ bis du antwortest. Alles geschieht auf deinem Computer, ohne Internet.
   der Ordner abgeglichen ist.
 - Ist eine Datei im Ordner beschädigt, wird sie nicht übernommen. Bleibt sie
   es, sagt RingABell dir, welche. Auf jedem Gerät bleibt alles erhalten.
+- Mit einem **Kennwort** unter **Mehrere Geräte** werden die Dateien im
+  Ordner verschlüsselt. Gib auf allen Geräten dasselbe ein; alle brauchen
+  dafür eine Version, die das kann. Ein Gerät ohne das Kennwort wird nicht
+  mehr gelesen, und RingABell sagt dir, welches. Hast du das Kennwort
+  vergessen, setze auf allen Geräten ein neues.
 - Tonaufnahmen werden nicht abgeglichen.

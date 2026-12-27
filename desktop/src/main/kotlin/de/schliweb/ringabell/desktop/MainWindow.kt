@@ -150,7 +150,7 @@ class MainWindow(private val app: App, private val onLanguage: (Language?) -> Un
         val now = LocalDateTime.now()
         val agenda = agenda(app.book.reminders, now, ZoneId.systemDefault())
         val asks = agenda.getValue(Section.ASKS).associate { it.reminder.id to app.draft(it.reminder) }
-        val new = listOf(agenda, asks, now.toLocalDate(), open, showDone, playing, app.sync.failed, app.sync.broken, app.sync.newer, app.unreadable, app.quiet)
+        val new = listOf(agenda, asks, now.toLocalDate(), open, showDone, playing, app.sync.failed, app.sync.broken, app.sync.newer, app.sync.locked, app.sync.unsealed, app.unreadable, app.quiet)
         if (new == shown) return
         val jump = shown == null || (shown as List<*>)[3] != open
         shown = new
@@ -170,6 +170,14 @@ class MainWindow(private val app: App, private val onLanguage: (Language?) -> Un
         app.sync.newer?.let {
             list.add(Box.createVerticalStrut(8))
             list.add(newer(it))
+        }
+        app.sync.locked?.let {
+            list.add(Box.createVerticalStrut(8))
+            list.add(locked(it, app.sync.sealed))
+        }
+        app.sync.unsealed?.let {
+            list.add(Box.createVerticalStrut(8))
+            list.add(unsealed(it))
         }
         app.quiet?.let {
             list.add(Box.createVerticalStrut(8))

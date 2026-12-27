@@ -3,6 +3,7 @@
 
 package de.schliweb.ringabell.desktop
 
+import de.schliweb.ringabell.core.FolderKey
 import de.schliweb.ringabell.core.Language
 import java.nio.file.Files
 import java.nio.file.Path
@@ -60,6 +61,14 @@ class Settings(private val file: Path) {
         @Synchronized get() = values.getProperty("voice") == "true"
         @Synchronized set(value) {
             values.setProperty("voice", value.toString())
+            store()
+        }
+
+    /** Null: what goes into the shared folder can be read there. */
+    var key: FolderKey?
+        @Synchronized get() = FolderKey.of(values.getProperty("key"))
+        @Synchronized set(value) {
+            if (value == null) values.remove("key") else values.setProperty("key", value.toString())
             store()
         }
 

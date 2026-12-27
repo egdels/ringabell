@@ -3,6 +3,7 @@
 
 package de.schliweb.ringabell.desktop
 
+import de.schliweb.ringabell.core.SHORTEST_PASSWORD
 import de.schliweb.ringabell.core.Days
 import de.schliweb.ringabell.core.Reminder
 import java.awt.BorderLayout
@@ -135,7 +136,7 @@ fun devices(owner: JFrame, app: App) = deviceSheet(owner, app).open()
 internal fun deviceSheet(owner: JFrame, app: App): Sheet {
     val sync = app.sync
     val sheet = Sheet(owner, say("Mehrere Geräte", "Several devices"))
-    sheet.part(words(say("Wähle den Ordner, den deine anderen Geräte abgleichen. Deine Erinnerungen liegen dort lesbar als Datei.", "Choose the folder that your other devices synchronise. Your reminders are in there as a file that can be read.")))
+    sheet.part(words(say("Wähle den Ordner, den deine anderen Geräte abgleichen. Deine Erinnerungen liegen dort als Datei: lesbar für jeden, der den Ordner lesen kann, oder mit einem Kennwort verschlüsselt.", "Choose the folder that your other devices synchronise. Your reminders are in there as a file that can be read.")))
     sheet.part(say("Ordner", "Folder"), words(sync.folder?.toString() ?: say("Keiner gewählt", "None chosen")))
     when {
         sync.folder == null -> Unit
@@ -144,11 +145,20 @@ internal fun deviceSheet(owner: JFrame, app: App): Sheet {
     }
     sync.broken?.let { sheet.part(broken(it)) }
     sync.newer?.let { sheet.part(newer(it)) }
+    sync.locked?.let { sheet.part(locked(it, sync.sealed)) }
+    sync.unsealed?.let { sheet.part(unsealed(it)) }
+    if (sync.folder != null) {
+        sheet.part(caption(if (app.settings.key != null) say("Verschlüsselt mit deinem Kennwort.", "Sealed with your password.") else say("Nicht verschlüsselt.", "Not sealed.")))
+    }
     val buttons = listOfNotNull(
         button(say("Schließen", "Close")) { sheet.dispose() },
         button(say("Nicht mehr abgleichen", "Stop synchronising")) {
             sheet.dispose()
             app.share(null)
+        }.takeIf { sync.folder != null },
+        button(say("Kennwort", "Password")) {
+            sheet.dispose()
+            password(owner, app)
         }.takeIf { sync.folder != null },
         button(say("Ordner wählen", "Choose folder")) {
             sheet.dispose()
@@ -156,6 +166,41 @@ internal fun deviceSheet(owner: JFrame, app: App): Sheet {
             chooser.fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
             if (chooser.showDialog(owner, say("Diesen Ordner", "This folder")) == JFileChooser.APPROVE_OPTION) {
                 app.share(chooser.selectedFile.toPath())
+            }
+        },
+    )
+    sheet.buttons(*buttons.toTypedArray())
+    return sheet
+}
+
+/** The password that seals what goes into the folder. */
+fun password(owner: JFrame, app: App) = passwordSheet(owner, app).open()
+
+internal fun passwordSheet(owner: JFrame, app: App): Sheet {
+    val sheet = Sheet(owner, say("Ordner verschlüsseln", "Seal the folder"))
+    sheet.part(words(say(
+        "Mit einem Kennwort kann niemand die Erinnerungen im Ordner lesen, der es nicht kennt. Gib auf allen deinen Geräten dasselbe ein. Es wird nirgends gespeichert; vergisst du es, setzt du überall ein neues.",
+        "With a password nobody can read the reminders in the folder without knowing it. Enter the same one on all your devices. It is kept nowhere; if you forget it, set a new one everywhere.",
+    )))
+    val first = javax.swing.JPasswordField()
+    val second = javax.swing.JPasswordField()
+    sheet.part(say("Kennwort", "Password"), first)
+    sheet.part(say("Noch einmal", "Once more"), second)
+    fun done(wrong: String?) = javax.swing.SwingUtilities.invokeLater {
+        if (wrong == null) sheet.dispose() else sheet.wrong(wrong)
+    }
+    val buttons = listOfNotNull(
+        button(say("Abbrechen", "Cancel")) { sheet.dispose() },
+        button(say("Nicht mehr verschlüsseln", "Stop sealing")) { app.protect(null, ::done) }.takeIf { app.settings.key != null },
+        button(say("Verschlüsseln", "Seal")) {
+            val typed = String(first.password)
+            when {
+                typed.length < SHORTEST_PASSWORD -> sheet.wrong(say("Mindestens $SHORTEST_PASSWORD Zeichen.", "At least $SHORTEST_PASSWORD characters."))
+                typed != String(second.password) -> sheet.wrong(say("Die beiden Eingaben sind verschieden.", "The two are not the same."))
+                else -> {
+                    sheet.wrong(say("Einen Moment …", "One moment …"))
+                    app.protect(typed, ::done)
+                }
             }
         },
     )

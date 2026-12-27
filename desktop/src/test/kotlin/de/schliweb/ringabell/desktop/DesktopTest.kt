@@ -168,6 +168,61 @@ class DesktopTest {
     }
 
     @Test
+    fun withAPasswordNobodyElseReadsTheFolder() {
+        val shared = home("shared")
+        val homes = listOf(home("a"), home("b"), home("c"))
+        val books = homes.map { openBook(it) {} }
+        val settings = homes.map { Settings(it.resolve("settings.properties")).apply { folder = shared } }
+        fun run(i: Int) = sync(books[i], settings[i], homes[i])
+        fun names() = Files.list(shared).use { all -> all.map { it.fileName.toString() }.sorted().toList() }
+        books[0].add("Zahnarzt morgen um 15 Uhr", LocalDateTime.of(2026, 12, 24, 9, 0), null, Language.GERMAN)
+        books[1].add("Kuchen backen", LocalDateTime.of(2026, 12, 24, 9, 0), null, Language.GERMAN)
+        repeat(2) { run(0); run(1) }
+        assertEquals(2, books[1].reminders.size)
+
+        // The first computer gets a password: its file is sealed, and the one to be read is gone.
+        settings[0].key = folderKey(shared, "Glocke im Turm")
+        val first = run(0)
+        assertTrue(first.sealed)
+        assertEquals(listOf("ringabell-${settings[0].device}.sealed", "ringabell-${settings[1].device}.json"), names().sortedBy { it.substringAfter('.') == "json" })
+        assertFalse("Zahnarzt" in String(Files.readAllBytes(shared.resolve("ringabell-${settings[0].device}.sealed")), Charsets.ISO_8859_1))
+        // It no longer reads what is not sealed, and says so; the other cannot read the sealed one, and says so.
+        assertEquals("ringabell-${settings[1].device}.json", first.unsealed)
+        assertEquals("ringabell-${settings[0].device}.sealed", run(1).locked)
+        books[0].add("Geheim", LocalDateTime.of(2026, 12, 24, 10, 0), null, Language.GERMAN)
+        run(0); run(1)
+        assertFalse(books[1].reminders.any { it.sentence == "Geheim" })
+
+        // A wrong password is refused; the right one takes the salt that is there and agrees.
+        kotlin.test.assertFailsWith<de.schliweb.ringabell.core.Locked> { folderKey(shared, "Glocke im Turn") }
+        settings[1].key = folderKey(shared, "Glocke im Turm")
+        repeat(2) { run(1); run(0) }
+        assertEquals(SyncState(shared, null, 1, sealed = true), run(0).copy(read = null))
+        assertEquals(setOf("Zahnarzt morgen um 15 Uhr", "Kuchen backen", "Geheim"), books[1].reminders.map { it.sentence }.toSet())
+        assertEquals(books[0].reminders.map { it.uid }.toSet(), books[1].reminders.map { it.uid }.toSet())
+        assertTrue(names().all { it.endsWith(".sealed") })
+        // Nothing is written again while nothing changes.
+        val before = names().map { Files.readAllBytes(shared.resolve(it)).toList() }
+        run(0); run(1)
+        assertEquals(before, names().map { Files.readAllBytes(shared.resolve(it)).toList() })
+        // The key is there after a restart.
+        assertEquals(settings[0].key.toString(), Settings(homes[0].resolve("settings.properties")).key.toString())
+
+        // A third computer without the password reads nothing, and what it writes is not read.
+        books[2].add("Fremd", LocalDateTime.of(2026, 12, 24, 11, 0), null, Language.GERMAN)
+        assertNotNull(run(2).locked)
+        assertEquals(1, books[2].reminders.size)
+        run(0)
+        assertFalse(books[0].reminders.any { it.sentence == "Fremd" })
+
+        // Without the password again: to be read, and the sealed file is gone.
+        settings[0].key = null
+        run(0)
+        assertTrue("ringabell-${settings[0].device}.json" in names())
+        assertFalse("ringabell-${settings[0].device}.sealed" in names())
+    }
+
+    @Test
     fun aNewerFileIsNotCalledDamaged() {
         val shared = home("shared")
         val home = home("a")

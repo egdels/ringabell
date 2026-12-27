@@ -8,7 +8,7 @@ Sag, was du nicht vergessen darfst, und RingABell klingelt, bis du sagst, dass e
 
 <b>Sie verliert nichts.</b> Die Aufnahme bleibt erhalten, auch wenn nichts verstanden wurde, und du siehst immer, was gehört wurde. Wörter, die du korrigierst, werden beim nächsten Mal besser erkannt.
 
-<b>Mehrere Geräte</b> können ihre Erinnerungen über einen Ordner teilen, den eine andere App abgleicht, zum Beispiel SambaLite. Alle klingeln. Was auf einem erledigt, korrigiert oder gelöscht ist, ist es auch auf den anderen, sobald der Ordner abgeglichen wurde. Die Dateien in diesem Ordner sind nicht verschlüsselt.
+<b>Mehrere Geräte</b> können ihre Erinnerungen über einen Ordner teilen, den eine andere App abgleicht, zum Beispiel SambaLite. Alle klingeln. Was auf einem erledigt, korrigiert oder gelöscht ist, ist es auch auf den anderen, sobald der Ordner abgeglichen wurde. Mit einem Kennwort sind die Dateien in diesem Ordner verschlüsselt.
 
 RingABell spricht und versteht Deutsch und Englisch. Die Spracherkennung ist tinyasr und läuft auf dem Gerät. Es gibt auch ein Programm für macOS und Linux.
 

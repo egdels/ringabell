@@ -4,6 +4,7 @@
 package de.schliweb.ringabell.desktop
 
 import de.schliweb.ringabell.core.Draft
+import de.schliweb.ringabell.core.Locked
 import de.schliweb.ringabell.core.Reminder
 import de.schliweb.ringabell.core.Schedule
 import de.schliweb.ringabell.core.likelyWords
@@ -180,6 +181,31 @@ class App(home: Path, private val bell: Bell = Bell()) {
         settings.folder = path
         sync = SyncState(path)
         folder.execute(::syncNow)
+    }
+
+    /**
+     * Seals what goes into the folder with [password]; null: no more. [onDone] gets what is wrong, or
+     * null, on another thread: working out the key takes a moment, and the folder may hang.
+     */
+    fun protect(password: String?, onDone: (String?) -> Unit) = folder.execute {
+        val wrong = try {
+            val shared = settings.folder
+            settings.key = when {
+                password == null -> null
+                shared == null -> return@execute onDone(say("Wähle zuerst einen Ordner.", "Choose a folder first."))
+                else -> folderKey(shared, password)
+            }
+            null
+        } catch (_: Locked) {
+            say(
+                "Im Ordner liegen Dateien, die mit einem anderen Kennwort verschlüsselt sind. Gib hier dasselbe Kennwort ein wie auf deinen anderen Geräten.",
+                "There are files in the folder that are sealed with another password. Enter the same password here as on your other devices.",
+            )
+        } catch (e: java.io.IOException) {
+            say("Der Ordner ist nicht erreichbar.", "The folder cannot be reached.")
+        }
+        if (wrong == null) syncNow()
+        onDone(wrong)
     }
 
     fun listen() {
