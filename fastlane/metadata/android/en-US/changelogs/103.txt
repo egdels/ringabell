@@ -1,0 +1,5 @@
+- A reminder is no longer skipped when "Done" is tapped twice or on two devices
+- What you say is kept also when you leave the app while it listens
+- Times such as "8.30 Uhr" are understood; a number after the time is not taken for minutes without asking
+- Repeats and days that are not understood are asked instead of guessed
+- Damaged files are reported, and nothing is overwritten

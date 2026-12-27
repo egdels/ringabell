@@ -1,6 +1,6 @@
 # Privacy policy
 
-*RingABell for Android, macOS and Linux. Valid from 24 December 2026. The app
+*RingABell for Android, macOS and Linux. Valid from 27 December 2026. The app
 shows this text in the menu under Privacy policy.*
 
 ## Who is responsible
@@ -29,6 +29,10 @@ too, runs entirely on your device.
   alarms work then.
 - **Settings**: the folder for several devices, a random identifier of this
   device, and the language if you have chosen one.
+- **A copy kept aside**: if the file with the reminders cannot be read one
+  day, RingABell does not overwrite it but keeps it in the same place under
+  another name. It disappears with the app; on the computer you delete it
+  yourself.
 
 Other apps have no access to it. The data is excluded from Android's backup
 and device transfer.

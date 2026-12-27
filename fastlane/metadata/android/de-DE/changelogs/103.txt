@@ -1,0 +1,5 @@
+- Eine Erinnerung wird nicht mehr übersprungen, wenn „Erledigt“ zweimal oder auf zwei Geräten getippt wird
+- Gesagtes bleibt auch erhalten, wenn du die App beim Zuhören verlässt
+- Zeiten wie „8.30 Uhr“ werden verstanden; eine Zahl nach der Uhrzeit gilt nicht ungefragt als Minuten
+- Unverstandene Wiederholungen und Tage werden erfragt statt geraten
+- Beschädigte Dateien werden gemeldet, und nichts wird überschrieben

@@ -1,0 +1,15 @@
+Sag, was du nicht vergessen darfst, und RingABell klingelt, bis du sagst, dass es erledigt ist. Alles geschieht auf deinem Gerät: kein Konto, keine Cloud, und die App hat keine Internet-Berechtigung.
+
+„Zahnarzt morgen um 15 Uhr“ · „in 20 Minuten Pizza“ · „jeden Montag um 7 Uhr früh Tabletten“
+
+<b>Sie rät nie.</b> Fehlt der Tag oder die Uhrzeit oder ist etwas unklar, etwa ob „um 7“ morgens oder abends ist, fragt sie nach.
+
+<b>Sie gibt nicht auf.</b> Sie klingelt eine Minute lang und alle fünf Minuten wieder, bis du „Erledigt“, „10 Minuten“ oder „1 Stunde“ wählst.
+
+<b>Sie verliert nichts.</b> Die Aufnahme bleibt erhalten, auch wenn nichts verstanden wurde, und du siehst immer, was gehört wurde. Wörter, die du korrigierst, werden beim nächsten Mal besser erkannt.
+
+<b>Mehrere Geräte</b> können ihre Erinnerungen über einen Ordner teilen, den eine andere App abgleicht, zum Beispiel SambaLite. Alle klingeln. Was auf einem erledigt, korrigiert oder gelöscht ist, ist es auch auf den anderen, sobald der Ordner abgeglichen wurde. Die Dateien in diesem Ordner sind nicht verschlüsselt.
+
+RingABell spricht und versteht Deutsch und Englisch. Die Spracherkennung ist tinyasr und läuft auf dem Gerät. Es gibt auch ein Programm für macOS und Linux.
+
+Bitte beachte: Dies ist eine frühe Version. Verlass dich bei Wichtigem, etwa Medikamenten, nicht allein auf RingABell.

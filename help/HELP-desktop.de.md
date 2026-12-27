@@ -6,7 +6,10 @@ bis du antwortest. Alles geschieht auf deinem Computer, ohne Internet.
 ## Eine Erinnerung eingeben
 
 - Klicke auf **Sprechen** und sag, woran du erinnert werden willst und wann.
-  RingABell hört von selbst auf; mit **Fertig** geht es sofort.
+  RingABell hört von selbst auf: vier Sekunden, nachdem alles gesagt ist,
+  nach zehn Sekunden Stille, wenn noch etwas fehlt, nach einer halben Minute,
+  wenn du nichts sagst, und spätestens nach zwei Minuten. Mit **Fertig** geht
+  es sofort.
 - Oder tippe den Satz in das Feld daneben und drücke die Eingabetaste:
   *Zahnarzt morgen um 15 Uhr*, *in 20 Minuten Pizza*, *jeden Montag um 7 Uhr
   früh Tabletten*.

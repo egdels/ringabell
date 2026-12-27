@@ -6,7 +6,10 @@ Everything happens on your computer, without the internet.
 ## Entering a reminder
 
 - Click **Speak** and say what you want to be reminded of, and when.
-  RingABell stops listening by itself; **Done** stops it at once.
+  RingABell stops listening by itself: four seconds after everything has been
+  said, after ten seconds of silence if something is missing, after half a
+  minute if you say nothing, and after two minutes at the latest. **Done**
+  stops it at once.
 - Or type the sentence into the field beside it and press Enter: *dentist
   tomorrow at 3 pm*, *pizza in 20 minutes*, *pills every Monday at 7 am*.
 - If something is unclear, RingABell asks. As long as a question is open, the

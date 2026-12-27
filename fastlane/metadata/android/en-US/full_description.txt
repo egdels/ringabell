@@ -1,0 +1,15 @@
+Say what you must not forget, and RingABell rings until you say that it is done. Everything happens on your device: no account, no cloud, and the app has no internet permission.
+
+"Dentist tomorrow at 3 pm" · "pizza in 20 minutes" · "pills every Monday at 7 am"
+
+<b>It never guesses.</b> If the day or the time is missing or unclear, for instance whether "at 7" is in the morning or in the evening, it asks.
+
+<b>It does not give up.</b> It rings for a minute, and again every five minutes, until you choose "Done", "10 minutes" or "1 hour".
+
+<b>It loses nothing.</b> The recording is kept, also if nothing was understood, and you always see what was heard. Words that you correct are recognised better the next time.
+
+<b>Several devices</b> can share their reminders through a folder that another app keeps equal, for example SambaLite. All of them ring. What is done, corrected or deleted on one is so on the others, as soon as the folder has been synchronised. The files in that folder are not encrypted.
+
+RingABell speaks and understands English and German. The speech recognition is tinyasr and runs on the device. There is also a program for macOS and Linux.
+
+Please note: this is an early version. Do not rely on RingABell alone for anything that matters, such as medicine.

@@ -7,8 +7,11 @@ Everything happens on your phone, without the internet.
 
 - Tap **Speak** and say what you want to be reminded of, and when.
 - RingABell stops listening by itself: four seconds after everything has been
-  said, or after ten seconds of silence if something is missing. **Done**
-  stops it at once.
+  said, or after ten seconds of silence if something is missing. If you say
+  nothing at all it waits for half a minute; it never listens for longer than
+  two minutes. **Done** stops it at once.
+- If you leave the app while it listens, what you said stays as a reminder
+  with its recording.
 - The home screen is the fastest way: **Add to home screen** in the menu puts
   a button there that listens right away. If you do not see it, swipe to the
   next page.

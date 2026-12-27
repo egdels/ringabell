@@ -7,8 +7,11 @@ antwortest. Alles geschieht auf deinem Handy, ohne Internet.
 
 - Tippe auf **Sprechen** und sag, woran du erinnert werden willst und wann.
 - RingABell hört von selbst auf: vier Sekunden, nachdem alles gesagt ist,
-  oder nach zehn Sekunden Stille, wenn noch etwas fehlt. Mit **Fertig** geht
-  es sofort.
+  oder nach zehn Sekunden Stille, wenn noch etwas fehlt. Sagst du gar nichts,
+  wartet es eine halbe Minute; länger als zwei Minuten hört es nie zu. Mit
+  **Fertig** geht es sofort.
+- Verlässt du die App, während sie zuhört, bleibt das Gesagte als Erinnerung
+  mit Aufnahme erhalten.
 - Am schnellsten geht es vom Startbildschirm: Im Menü legt **Auf den
   Startbildschirm** dort einen Knopf ab, der gleich zuhört. Siehst du ihn
   nicht, wische zur nächsten Seite.

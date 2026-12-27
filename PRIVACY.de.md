@@ -1,6 +1,6 @@
 # Datenschutzerklärung
 
-*RingABell für Android, macOS und Linux. Gültig ab 24. Dezember 2026. Die App zeigt diesen
+*RingABell für Android, macOS und Linux. Gültig ab 27. Dezember 2026. Die App zeigt diesen
 Text im Menü unter Datenschutzerklärung.*
 
 ## Wer verantwortlich ist
@@ -30,6 +30,10 @@ auf deinem Gerät.
   Entsperren lesbar ist, damit die Alarme dann funktionieren.
 - **Einstellungen**: der Ordner für mehrere Geräte, eine zufällige Kennung
   dieses Geräts und die Sprache, falls du eine gewählt hast.
+- **Eine beiseitegelegte Kopie**: Lässt sich die Datei mit den Erinnerungen
+  einmal nicht lesen, überschreibt RingABell sie nicht, sondern bewahrt sie
+  am selben Ort unter einem anderen Namen auf. Sie verschwindet mit der App;
+  auf dem Computer löschst du sie selbst.
 
 Andere Apps haben darauf keinen Zugriff. Die Daten sind von der
 Datensicherung und der Geräteübertragung von Android ausgenommen.
