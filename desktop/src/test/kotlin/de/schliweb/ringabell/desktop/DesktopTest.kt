@@ -75,7 +75,7 @@ class DesktopTest {
         var strokes = 0
         val heard = mutableListOf<java.nio.file.Path?>()
         val app = App(home, object : Bell() {
-            override fun start(recording: java.nio.file.Path?) {
+            override fun start(recording: java.nio.file.Path?, pieces: List<ClosedFloatingPointRange<Double>>?) {
                 strokes++
                 heard += recording
             }
@@ -189,7 +189,7 @@ class DesktopTest {
         de.schliweb.ringabell.core.WavFile(recordings.resolve("1798102800000.wav").toFile(), 16_000).use { it.add(samples) }
         Files.createFile(recordings.resolve("1798102800001.wav"))
         val app = App(home, object : Bell() {
-            override fun start(recording: java.nio.file.Path?) = Unit
+            override fun start(recording: java.nio.file.Path?, pieces: List<ClosedFloatingPointRange<Double>>?) = Unit
             override fun stop() = Unit
         })
         try {
@@ -206,7 +206,7 @@ class DesktopTest {
     @Test
     fun aSecondClickOnDoneSkipsNothing() {
         val app = App(home("a"), object : Bell() {
-            override fun start(recording: java.nio.file.Path?) = Unit
+            override fun start(recording: java.nio.file.Path?, pieces: List<ClosedFloatingPointRange<Double>>?) = Unit
             override fun stop() = Unit
         })
         try {

@@ -13,12 +13,12 @@ private const val LONGEST_VOICE = 20
 
 /**
  * What rings, to be repeated: the two strokes of the bell and, if [recording] can be heard, what was
- * said, without the silence around it, as loud as speech.
+ * said, without the silence around it, as loud as speech. Only its [pieces], in seconds, if they are known.
  */
-fun ringing(rate: Int, recording: java.io.File?): ShortArray {
+fun ringing(rate: Int, recording: java.io.File?, pieces: List<ClosedFloatingPointRange<Double>>? = null): ShortArray {
     val bell = bellStrokes(rate)
     val (from, samples) = recording?.let(WavFile::read) ?: return bell
-    val voice = spoken(samples, from)
+    val voice = spoken(samples, from).let { all -> pieces?.let { cut(all, from, it) }?.takeIf { it.isNotEmpty() } ?: all }
     // What somebody said, from the first sound to the last.
     val step = maxOf(from / 20, 1)
     val levels = DoubleArray(voice.size / step) { at ->
@@ -42,6 +42,23 @@ fun ringing(rate: Int, recording: java.io.File?): ShortArray {
         (a + (b - a) * (at - at.toInt())).toInt().toShort()
     }
     return bell + said + ShortArray(rate * 7 / 10)
+}
+
+/** Only [pieces] of [voice], in seconds, one after the other; each fades in and out, so that nothing clicks. */
+private fun cut(voice: ShortArray, rate: Int, pieces: List<ClosedFloatingPointRange<Double>>): ShortArray {
+    val fade = rate / 50
+    val gap = ShortArray(rate / 8)
+    var out = ShortArray(0)
+    for (piece in pieces) {
+        val first = (piece.start * rate).toInt().coerceIn(0, voice.size)
+        val last = (piece.endInclusive * rate).toInt().coerceIn(first, voice.size)
+        val part = ShortArray(last - first) {
+            val edge = minOf(it, last - first - 1 - it, fade) / fade.toDouble()
+            (voice[first + it] * edge).toInt().toShort()
+        }
+        if (part.isNotEmpty()) out = (if (out.isEmpty()) part else out + gap + part)
+    }
+    return out
 }
 
 /** Two strokes of a bell and a pause, three seconds of 16-bit mono, to be repeated. */

@@ -77,8 +77,8 @@ class ReminderStore(context: Context, private val onChange: () -> Unit) {
 
     fun merge(theirs: List<Reminder>): Boolean = book.merge(theirs)
 
-    fun add(sentence: String, said: LocalDateTime, recording: String?, language: Language): Reminder =
-        book.add(sentence, said, recording, language)
+    fun add(sentence: String, said: LocalDateTime, recording: String?, language: Language, heard: String? = null): Reminder =
+        book.add(sentence, said, recording, language, heard)
 
     fun update(id: Int, change: (Reminder) -> Reminder) = book.update(id, change)
 

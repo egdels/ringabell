@@ -21,10 +21,10 @@ open class Bell {
 
     /** [recording]: what was said, to be heard between the strokes. */
     @Synchronized
-    open fun start(recording: Path? = null) {
+    open fun start(recording: Path? = null, pieces: List<ClosedFloatingPointRange<Double>>? = null) {
         stop()
         try {
-            val pcm = ringing(RATE, recording?.toFile())
+            val pcm = ringing(RATE, recording?.toFile(), pieces)
             val bytes = ByteBuffer.allocate(pcm.size * 2).order(ByteOrder.LITTLE_ENDIAN)
             pcm.forEach { bytes.putShort(it) }
             clip = AudioSystem.getClip().apply {

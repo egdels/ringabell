@@ -112,4 +112,78 @@ class LoudnessTest {
             file.delete()
         }
     }
+
+    private val said = java.time.LocalDateTime.of(2026, 12, 24, 9, 0)
+
+    /** To the hundredth of a second. */
+    private fun pieces(reminder: Reminder) =
+        reminder.titleSaid()?.map { Math.round(it.start * 100) / 100.0..Math.round(it.endInclusive * 100) / 100.0 }
+
+    private fun heard(sentence: String, times: String?) =
+        understand(sentence, said, Language.GERMAN).let { draft ->
+            Reminder(1, sentence, said, "1.wav", heard = times).planned(draft.title, draft.schedule!!, java.time.Instant.EPOCH)
+        }
+
+    @Test
+    fun onlyTheTitleIsSaid() {
+        // erinnere mich morgen um 15 uhr an den zahnarzt
+        val times = "0.50-0.90 1.00-1.20 1.40-1.80 1.90-2.00 2.10-2.50 2.60-2.80 3.00-3.10 3.20-3.30 3.40-4.00"
+        val dentist = heard("Erinnere mich morgen um 15 Uhr an den Zahnarzt", times)
+        assertEquals("Zahnarzt", dentist.title)
+        assertEquals(listOf(3.34..4.45), pieces(dentist))
+        // In two pieces around the time.
+        val call = heard("Oma morgen um 15 Uhr anrufen", "0.10-0.40 0.80-1.20 1.30-1.40 1.50-1.90 2.00-2.20 2.60-3.20")
+        assertEquals("Oma anrufen", call.title)
+        assertEquals(listOf(0.04..0.8, 2.54..3.65), pieces(call))
+        // Words that follow each other are one piece.
+        val bin = heard("Morgen um 15 Uhr den Müll rausbringen", "0.1-0.5 0.6-0.7 0.8-1.2 1.3-1.5 1.6-1.7 1.8-2.1 2.2-2.9")
+        assertEquals(listOf(1.74..3.35), pieces(bin))
+        // A corrected word is still the same sound; a typed sentence is not in the recording.
+        assertEquals(listOf(3.34..4.45), pieces(dentist.copy(title = "Zahnärztin")))
+        assertNull(dentist.said("Zahnarzt morgen um 15 Uhr", Language.GERMAN, java.time.Instant.EPOCH).titleSaid())
+        // Not known, or not fitting the sentence: the whole recording.
+        assertNull(heard("Erinnere mich morgen um 15 Uhr an den Zahnarzt", null).titleSaid())
+        assertNull(heard("Erinnere mich morgen um 15 Uhr an den Zahnarzt", "0.5-0.9 1.0-1.2").titleSaid())
+        assertNull(heard("Erinnere mich morgen um 15 Uhr an den Zahnarzt", "nonsense").titleSaid())
+        // Other devices do not get it.
+        assertTrue("heard" !in export(listOf(dentist)))
+        assertEquals(times, merged(listOf(dentist), imported(export(listOf(dentist.copy(title = "x", named = java.time.Instant.now())))) ).single().heard)
+    }
+
+    @Test
+    fun theNumberThatMayBeMinutes() {
+        val times = "0.1-0.5 0.6-0.7 0.8-1.2 1.3-1.5 1.6-1.9 2.0-2.9"
+        val draft = understand("Morgen um 15 Uhr 20 Liegestütze", said, Language.GERMAN)
+        fun reminder(time: String) = draft.withHalf(0, java.time.LocalTime.parse(time)).let {
+            Reminder(1, "Morgen um 15 Uhr 20 Liegestütze", said, "1.wav", heard = times).planned(it.title, it.schedule!!, java.time.Instant.EPOCH)
+        }
+        assertEquals(listOf(1.54..3.35), pieces(reminder("15:00")))
+        assertEquals(listOf(1.94..3.35), pieces(reminder("15:20")))
+    }
+
+    @Test
+    fun keepsTheTimesOfTheWords() {
+        val transcript = Transcript(lead = 0.5)
+        transcript.add("""[{"type":"commit","words":[{"text":"Zahnarzt","start":0.62,"end":1.1},{"text":"morgen.","start":1.3,"end":1.74}]}]""")
+        assertEquals("Zahnarzt morgen.", transcript.text)
+        assertEquals("0.12-0.60 0.80-1.24", transcript.times)
+        transcript.add("""[{"type":"partial","open":[{"text":"um"}]}]""")
+        assertNull(transcript.times)
+        assertNull(Transcript().times)
+    }
+
+    @Test
+    fun theBellSaysOnlyThePieces() {
+        val file = File.createTempFile("ringabell", ".wav")
+        try {
+            val bell = bellStrokes(44_100)
+            WavFile(file, rate).use { it.add(tone(0.1f, 6.0)) }
+            val rings = ringing(44_100, file, listOf(1.0..2.0, 4.0..4.5))
+            assertEquals(1.0 + 0.125 + 0.5 + 0.7, (rings.size - bell.size) / 44_100.0, 0.25)
+            // Pieces outside the recording: all of it.
+            assertEquals(6.7, (ringing(44_100, file, listOf(9.0..10.0)).size - bell.size) / 44_100.0, 0.25)
+        } finally {
+            file.delete()
+        }
+    }
 }

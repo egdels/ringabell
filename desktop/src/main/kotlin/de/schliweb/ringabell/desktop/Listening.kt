@@ -16,7 +16,11 @@ import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 
 /** What came of one recording. [recording] is null if there was not even a sound. */
-class Spoken(val sentence: String, val said: LocalDateTime, val recording: String?, val error: String?)
+class Spoken(
+    val sentence: String, val said: LocalDateTime, val recording: String?, val error: String?,
+    /** When each word is said in the recording, if that is known. */
+    val heard: String? = null,
+)
 
 /** Records and understands, like the phone: every piece is on disk before anything tries to understand it. */
 class Listening(private val recordings: Path) {
@@ -54,6 +58,7 @@ class Listening(private val recordings: Path) {
         microphone.start()
         speech.execute {
             var sentence = ""
+            var heard: String? = null
             var broken: Throwable? = null
             try {
                 val pause = Pause(said, language)
@@ -68,6 +73,7 @@ class Listening(private val recordings: Path) {
                     onText(it)
                     pause.heard(it, millis())
                 }
+                heard = recogniser.times
             } catch (e: Throwable) {
                 // Also a library that does not fit this computer: what is recorded is kept.
                 e.printStackTrace()
@@ -88,6 +94,7 @@ class Listening(private val recordings: Path) {
                         silent -> say("Vom Mikrofon kommt nichts. Ist es angeschlossen und für RingABell erlaubt?", "Nothing comes from the microphone. Is it connected, and may RingABell use it?")
                         else -> null
                     },
+                    heard,
                 ),
             )
         }

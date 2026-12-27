@@ -54,6 +54,10 @@ class Tinyasr(program: Path, val language: Language) : AutoCloseable {
         return Linker.nativeLinker().downcallHandle(symbols.findOrThrow("tinyasr_$name"), shape)
     }
 
+    /** Of what [listen] understood last: [Transcript.times]. */
+    var times: String? = null
+        private set
+
     /** Understands [audio], pieces of 16 kHz, until it ends; [onText] gets the text so far. */
     fun listen(audio: Sequence<FloatArray>, words: List<String>, onText: (String) -> Unit): String {
         val session = Arena.ofConfined().use { arena ->
@@ -68,7 +72,8 @@ class Tinyasr(program: Path, val language: Language) : AutoCloseable {
             session
         }
         try {
-            val transcript = Transcript()
+            times = null
+            val transcript = Transcript(lead = 0.5)
             fun take(events: Any?) {
                 val json = events as MemorySegment
                 if (json == MemorySegment.NULL) return
@@ -83,6 +88,7 @@ class Tinyasr(program: Path, val language: Language) : AutoCloseable {
             audio.filter { it.isNotEmpty() }.forEach(::give)
             give(quiet)
             take(finish.invokeWithArguments(session))
+            times = transcript.times
             return transcript.text
         } finally {
             free.invokeWithArguments(session)

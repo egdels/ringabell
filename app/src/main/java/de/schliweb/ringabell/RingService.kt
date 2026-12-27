@@ -51,7 +51,11 @@ class RingService : Service() {
         awake.acquire(RING_MILLIS + 5_000)
         bell.stop()
         // Its recording is in the storage that opens with the first unlocking: before that the bell rings alone.
-        bell.start(reminder.recording?.takeIf { Voice.on(this) }?.let { File(File(filesDir, "recordings"), it) })
+        bell.start(
+            reminder.recording?.takeIf { Voice.on(this) }?.let { File(File(filesDir, "recordings"), it) },
+            // Only what it is about, not "tomorrow at three".
+            reminder.titleSaid(),
+        )
         handler.removeCallbacks(quiet)
         handler.postDelayed(quiet, RING_MILLIS)
         // Perhaps somebody has already answered on another device.

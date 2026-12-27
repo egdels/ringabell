@@ -78,6 +78,7 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
             val said = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS)
             val file = File(recordings, "${System.currentTimeMillis()}.wav")
             var sentence = ""
+            var times: String? = null
             try {
                 val pause = Pause(said, language)
                 var samples = 0L
@@ -88,10 +89,12 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
                         samples += it.size
                         if (pause.over(millis())) stop()
                     }
-                    sentence = Speech.listen(app.assets, audio, language, likelyWords(reminders.value, language)) {
+                    val heard = Speech.listen(app.assets, audio, language, likelyWords(reminders.value, language)) {
                         text = it
                         pause.heard(it, millis())
-                    }.text
+                    }
+                    sentence = heard.text
+                    times = heard.times
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -102,7 +105,7 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
                 // Also without a word understood, and also if the screen was left meanwhile:
                 // the recording is there to be heard.
                 if (file.length() > WavFile.HEADER) {
-                    val id = app.store.add(sentence, said, file.name, language).id
+                    val id = app.store.add(sentence, said, file.name, language, times).id
                     understood(id, understand(sentence, said, language))
                     latest = id
                 } else {

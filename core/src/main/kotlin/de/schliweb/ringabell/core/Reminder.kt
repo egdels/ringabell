@@ -28,6 +28,8 @@ data class Reminder(
     @Serializable(DateTimeText::class) val said: LocalDateTime,
     /** File name of the recording, on this device only. */
     val recording: String? = null,
+    /** When each word of the [sentence] is said in the [recording], as [Transcript.times] has it; on this device only. */
+    val heard: String? = null,
     val title: String = "",
     /** Null: there are still questions to answer. */
     @Serializable(ScheduleText::class) val schedule: Schedule? = null,
@@ -71,8 +73,36 @@ data class Reminder(
         )
     }
 
+    /** Typed in place of what was heard: the recording does not say it. */
     fun said(sentence: String, language: Language, now: Instant) =
-        copy(sentence = sentence, language = language.code, edited = after(edited, now))
+        copy(sentence = sentence, language = language.code, heard = null, edited = after(edited, now))
+
+    /**
+     * The pieces of the [recording] that say the [title], in seconds, with a little air around them.
+     * Null if nobody knows: then the whole recording says it.
+     */
+    fun titleSaid(): List<ClosedFloatingPointRange<Double>>? {
+        val times = heard?.split(' ')?.map { word ->
+            val (start, end) = word.split('-').map { it.toDoubleOrNull() ?: return null }.takeIf { it.size == 2 } ?: return null
+            start..end
+        } ?: return null
+        val draft = understood()
+        val minutes = draft.minutes
+        val words = (if (minutes != null && minutes.title == title) minutes.words else draft.words) ?: return null
+        if (words.isEmpty() || words.any { it !in times.indices }) return null
+        val pieces = mutableListOf<ClosedFloatingPointRange<Double>>()
+        for (word in words) {
+            // A word is told from its first sound to its last syllable: it is over where the next one begins,
+            // and the last one a little after it was told.
+            val over = times[word].endInclusive + AFTER
+            val piece = maxOf(times[word].start - BEFORE, 0.0)..minOf(times.getOrNull(word + 1)?.start ?: over, over)
+            val last = pieces.lastOrNull()
+            // Words that follow each other are one piece, with what is between them.
+            if (last != null && piece.start <= last.endInclusive + 0.3) pieces[pieces.size - 1] = last.start..maxOf(last.endInclusive, piece.endInclusive)
+            else pieces += piece
+        }
+        return pieces
+    }
 
     /** When to ring next; null if it is done or not planned yet. */
     fun wake(now: Instant, zone: ZoneId): Instant? = when {
@@ -110,6 +140,10 @@ data class Reminder(
         Reminder(id = id, sentence = "", said = said, uid = uid, edited = after(edited, now), removed = true)
 
     companion object {
+        /** Air before a word, and how long its last syllable may go on after it was told. */
+        private const val BEFORE = 0.06
+        private const val AFTER = 0.45
+
         /** From one ringing to the next while nobody answers. */
         val AGAIN: Duration = Duration.ofMinutes(5)
 

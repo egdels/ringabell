@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
 /** What was understood, and how long the work took beside the speaking. */
-data class Heard(val text: String, val workMillis: Long)
+data class Heard(val text: String, val workMillis: Long, /** [de.schliweb.ringabell.core.Transcript.times] */ val times: String? = null)
 
 /** Speech to text on the device. The models of one language are loaded once and stay. */
 object Speech {
@@ -41,7 +41,7 @@ object Speech {
             ensureLoaded(assets, language)
             val session = open(models, language.code, words.joinToString(" ").toByteArray())
             try {
-                val transcript = Transcript()
+                val transcript = Transcript(lead = 0.5)
                 var work = 0L
                 fun step(events: () -> ByteArray?) {
                     val start = System.nanoTime()
@@ -55,7 +55,7 @@ object Speech {
                 audio.collect { step { push(session, it) } }
                 step { push(session, quiet) }
                 step { finish(session) }
-                Heard(transcript.text, work / 1_000_000)
+                Heard(transcript.text, work / 1_000_000, transcript.times)
             } finally {
                 close(session)
             }

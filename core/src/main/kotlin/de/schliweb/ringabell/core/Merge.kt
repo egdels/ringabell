@@ -13,7 +13,7 @@ import java.time.LocalDateTime
 // how late files arrive: old ones change nothing, and all devices end up equal.
 
 /** Without what concerns one device only. */
-private fun Reminder.shared() = copy(id = 0, recording = null, waiting = false, again = null)
+private fun Reminder.shared() = copy(id = 0, recording = null, heard = null, waiting = false, again = null)
 
 /** How far it has come; done is further than any day. */
 private fun Reminder.progress(): LocalDateTime =
@@ -48,7 +48,7 @@ fun merged(mine: List<Reminder>, theirs: List<Reminder>): List<Reminder> {
             my == null -> their.shared().copy(id = ++id)
             else -> {
                 val state =
-                    if (ORDER.compare(their, my) > 0) their.shared().copy(id = my.id, recording = my.recording) else my
+                    if (ORDER.compare(their, my) > 0) their.shared().copy(id = my.id, recording = my.recording, heard = my.heard) else my
                 state.titled(if (TITLES.compare(their, my) > 0) their else my)
             }
         }

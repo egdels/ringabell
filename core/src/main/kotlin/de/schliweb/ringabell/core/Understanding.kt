@@ -215,7 +215,10 @@ internal abstract class Understanding(sentence: String, protected val now: Local
         exact?.let {
             // "in zwanzig Minuten" says everything; a day or a time beside it contradicts.
             if (found.isEmpty() && !timeUnclear && days.isEmpty() && !dayUnclear) {
-                return Draft(title, now, Days.Once(it.toLocalDate()), times = listOf(listOf(it.toLocalTime().truncatedTo(ChronoUnit.SECONDS))))
+                return Draft(
+                    title, now, Days.Once(it.toLocalDate()), times = listOf(listOf(it.toLocalTime().truncatedTo(ChronoUnit.SECONDS))),
+                    words = words(title),
+                )
             }
             timeUnclear = true
         }
@@ -255,11 +258,32 @@ internal abstract class Understanding(sentence: String, protected val now: Local
             dayUnclear = day == null && (dayUnclear || days.isNotEmpty()),
             times = narrowed.map { it.map(::time) },
             part = part,
-            minutes = counted?.takeIf { narrowed.isNotEmpty() }?.let { (place, minute) -> Minutes(minute, title(place)) },
+            words = words(title),
+            minutes = counted?.takeIf { narrowed.isNotEmpty() }?.let { (place, minute) ->
+                title(place).let { Minutes(minute, it, words(it, place)) }
+            },
         )
     }
 
     private fun time(minutes: Int): LocalTime = LocalTime.of(minutes / 60 % 24, minutes % 60)
+
+    /**
+     * Which words of the sentence, as blanks divide it, [title] is made of: the ones that are left, without
+     * those that were taken from its beginning and end. Null if the title cannot be found in them.
+     */
+    private fun words(title: String, without: IntRange = IntRange.EMPTY): List<Int>? {
+        fun plain(text: String) = text.filter { it.isLetterOrDigit() }.lowercase()
+        val wanted = title.split(' ').map(::plain).filter { it.isNotEmpty() }
+        if (wanted.isEmpty()) return null
+        var at = 0
+        val left = original.split(' ').mapIndexedNotNull { index, word ->
+            val kept = word.indices.filter { rest[at + it] != BLOT && at + it !in without }.map { word[it] }.joinToString("")
+            at += word.length + 1
+            plain(kept).takeIf { it.isNotEmpty() }?.let { index to it }
+        }
+        val first = (0..left.size - wanted.size).firstOrNull { from -> wanted.indices.all { left[from + it].second == wanted[it] } }
+        return first?.let { from -> wanted.indices.map { left[from + it].first } }
+    }
 
     /** What is left of the sentence, also without what stands at [without]. */
     private fun title(without: IntRange = IntRange.EMPTY): String {

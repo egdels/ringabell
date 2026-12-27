@@ -23,7 +23,7 @@ sealed interface Question {
 }
 
 /** With this [minute] chosen, the number that was said behind the hour is no longer in the [title]. */
-data class Minutes(val minute: Int, val title: String)
+data class Minutes(val minute: Int, val title: String, val words: List<Int>? = null)
 
 enum class Part { MORNING, FORENOON, NOON, AFTERNOON, EVENING, NIGHT }
 
@@ -42,6 +42,8 @@ data class Draft(
     /** For every time that was said what it can mean, one or two times of day. */
     val times: List<List<LocalTime>> = emptyList(),
     val part: Part? = null,
+    /** Which words of the sentence, counted from 0 as blanks divide it, the understood [title] is made of; null if not known. */
+    val words: List<Int>? = null,
     /** "15 Uhr 20 Liegestütze": twenty past, or twenty of them. The times hold both. */
     val minutes: Minutes? = null,
 ) {
@@ -93,6 +95,7 @@ data class Draft(
         return copy(
             times = times.mapIndexed { i, options -> if (i == index) listOf(time) else options },
             title = counted?.takeIf { time.minute == it.minute }?.title ?: title,
+            words = counted?.takeIf { time.minute == it.minute }?.words ?: words,
             minutes = if (counted == null) minutes else null,
         )
     }

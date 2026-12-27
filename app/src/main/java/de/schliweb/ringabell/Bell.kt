@@ -29,15 +29,15 @@ class Bell(context: Context) {
         AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attributes).build()
     private var track: AudioTrack? = null
 
-    /** [recording]: what was said, to be heard between the strokes. */
-    fun start(recording: File? = null) {
+    /** [recording]: what was said, to be heard between the strokes; only its [pieces], in seconds, if they are known. */
+    fun start(recording: File? = null, pieces: List<ClosedFloatingPointRange<Double>>? = null) {
         @Suppress("DEPRECATION") // the one that takes attributes on every version
         vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 500, 300, 500, 1700), 0), attributes)
         // Not into somebody's ear during a call.
         if (audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION) return
         try {
             audio.requestAudioFocus(focus)
-            val pcm = ringing(RATE, recording)
+            val pcm = ringing(RATE, recording, pieces)
             track = AudioTrack.Builder()
                 .setAudioAttributes(attributes)
                 .setAudioFormat(

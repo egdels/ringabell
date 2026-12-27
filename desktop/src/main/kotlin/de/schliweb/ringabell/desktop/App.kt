@@ -148,8 +148,9 @@ class App(home: Path, private val bell: Bell = Bell()) {
     private fun ring() {
         ringing = true
         // The latest first: it is the one that has just begun.
-        val said = book.reminders.filter { it.waiting }.maxByOrNull { it.due ?: it.said }?.recording
-        bell.start(said?.takeIf { settings.voice }?.let(recordings::resolve))
+        val latest = book.reminders.filter { it.waiting }.maxByOrNull { it.due ?: it.said }
+        // Only what it is about, not "tomorrow at three".
+        bell.start(latest?.recording?.takeIf { settings.voice }?.let(recordings::resolve), latest?.titleSaid())
         ending?.cancel(false)
         ending = clock.schedule(::silence, 60, TimeUnit.SECONDS)
         screen?.ringing()
@@ -192,7 +193,7 @@ class App(home: Path, private val bell: Bell = Bell()) {
         }) { spoken ->
             error = spoken.error
             // Also without a word understood: the recording is there to be heard.
-            if (spoken.recording != null) take(spoken.sentence, spoken.said, spoken.recording)
+            if (spoken.recording != null) take(spoken.sentence, spoken.said, spoken.recording, spoken.heard)
             listens = false
             screen?.changed()
         }
@@ -201,8 +202,8 @@ class App(home: Path, private val bell: Bell = Bell()) {
     fun type(sentence: String) =
         take(sentence.trim(), LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS), null)
 
-    private fun take(sentence: String, said: LocalDateTime, recording: String?) {
-        val id = book.add(sentence, said, recording, language).id
+    private fun take(sentence: String, said: LocalDateTime, recording: String?, heard: String? = null) {
+        val id = book.add(sentence, said, recording, language, heard).id
         latest = id
         understood(id, understand(sentence, said, language))
     }
