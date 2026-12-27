@@ -39,6 +39,8 @@ and device transfer.
 
 ## What others can see
 
+- **Whoever is near**: only if you switch on **Say it when it rings**, the
+  device plays your recording aloud when it rings.
 - **On the lock screen**: when a reminder rings, its text also appears on a
   locked device.
 - **In the folder for several devices**: only if you choose such a folder, the

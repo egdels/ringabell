@@ -73,9 +73,11 @@ class DesktopTest {
     fun rings() {
         val home = home("a")
         var strokes = 0
+        val heard = mutableListOf<java.nio.file.Path?>()
         val app = App(home, object : Bell() {
-            override fun start() {
+            override fun start(recording: java.nio.file.Path?) {
                 strokes++
+                heard += recording
             }
 
             override fun stop() = Unit
@@ -86,7 +88,10 @@ class DesktopTest {
             override fun ringing() = rang.countDown()
         }
         // Already over when the program starts, as after a night switched off.
-        val tea = app.book.add("Tee", LocalDateTime.now().minusHours(3), null, Language.GERMAN)
+        // Somebody wants to hear what was said.
+        assertFalse(app.settings.voice)
+        app.settings.voice = true
+        val tea = app.book.add("Tee", LocalDateTime.now().minusHours(3), "1.wav", Language.GERMAN)
         app.book.update(tea.id) {
             it.planned("Tee", de.schliweb.ringabell.core.understand("Tee in einer Stunde", it.said, Language.GERMAN).schedule!!, Instant.now())
         }
@@ -98,6 +103,8 @@ class DesktopTest {
         assertNotNull(app.book.reminders.single().done)
         app.end()
         assertEquals(1, strokes)
+        assertEquals(listOf<java.nio.file.Path?>(app.recordings.resolve("1.wav")), heard)
+        assertTrue(Settings(home.resolve("settings.properties")).voice)
     }
 
     @Test
@@ -182,7 +189,7 @@ class DesktopTest {
         de.schliweb.ringabell.core.WavFile(recordings.resolve("1798102800000.wav").toFile(), 16_000).use { it.add(samples) }
         Files.createFile(recordings.resolve("1798102800001.wav"))
         val app = App(home, object : Bell() {
-            override fun start() = Unit
+            override fun start(recording: java.nio.file.Path?) = Unit
             override fun stop() = Unit
         })
         try {
@@ -199,7 +206,7 @@ class DesktopTest {
     @Test
     fun aSecondClickOnDoneSkipsNothing() {
         val app = App(home("a"), object : Bell() {
-            override fun start() = Unit
+            override fun start(recording: java.nio.file.Path?) = Unit
             override fun stop() = Unit
         })
         try {

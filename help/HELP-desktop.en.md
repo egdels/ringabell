@@ -20,6 +20,9 @@ Everything happens on your computer, without the internet.
 
 - It rings for a minute, and again every five minutes, until you click
   **Done**, **10 minutes** or **1 hour**.
+- With **Say it when it rings** in the menu you hear your own recording
+  between the strokes of the bell. This works only for reminders that you
+  spoke to this computer. Whoever is near hears it too.
 - **It rings only while the computer is on and RingABell is running.** If the
   computer sleeps or is off, it rings as soon as it is on again and RingABell
   runs. For what matters, rely on your phone.

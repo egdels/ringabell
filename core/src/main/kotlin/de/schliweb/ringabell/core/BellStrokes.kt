@@ -8,6 +8,42 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sin
 
+/** No more of a recording between the strokes: the bell is what wakes. */
+private const val LONGEST_VOICE = 20
+
+/**
+ * What rings, to be repeated: the two strokes of the bell and, if [recording] can be heard, what was
+ * said, without the silence around it, as loud as speech.
+ */
+fun ringing(rate: Int, recording: java.io.File?): ShortArray {
+    val bell = bellStrokes(rate)
+    val (from, samples) = recording?.let(WavFile::read) ?: return bell
+    val voice = spoken(samples, from)
+    // What somebody said, from the first sound to the last.
+    val step = maxOf(from / 20, 1)
+    val levels = DoubleArray(voice.size / step) { at ->
+        kotlin.math.sqrt((at * step until (at + 1) * step).sumOf { voice[it].toDouble() * voice[it] } / step)
+    }
+    if (levels.isEmpty()) return bell
+    // A voice is well above the room it is in: over twice what the quiet steps have, and not
+    // far under the loud ones. The room is louder here than it was, lifted with the voice.
+    val sorted = levels.sorted()
+    val high = sorted[(sorted.size * 9) / 10]
+    val threshold = maxOf(650.0, minOf(maxOf(2 * sorted[sorted.size / 10], 0.1 * high), 0.5 * high))
+    val loud = levels.indices.filter { levels[it] > threshold }
+    if (loud.isEmpty()) return bell
+    val first = maxOf((loud.first() - 3) * step, 0)
+    val last = minOf(minOf((loud.last() + 4) * step, voice.size), first + LONGEST_VOICE * from)
+    // In the bell's rate, with a straight line from each sample to the next.
+    val said = ShortArray(((last - first).toLong() * rate / from).toInt()) {
+        val at = it.toDouble() * from / rate
+        val a = voice[first + at.toInt()]
+        val b = voice[minOf(first + at.toInt() + 1, last - 1)]
+        (a + (b - a) * (at - at.toInt())).toInt().toShort()
+    }
+    return bell + said + ShortArray(rate * 7 / 10)
+}
+
 /** Two strokes of a bell and a pause, three seconds of 16-bit mono, to be repeated. */
 fun bellStrokes(rate: Int): ShortArray {
     // Partials of a small bell: relative pitch, loudness, how fast it fades.

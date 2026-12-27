@@ -42,6 +42,8 @@ Datensicherung und der Geräteübertragung von Android ausgenommen.
 
 - **Auf dem Sperrbildschirm**: Wenn eine Erinnerung klingelt, erscheint ihr
   Text auch bei gesperrtem Gerät.
+- **Wer in der Nähe ist**: Nur wenn du **Beim Klingeln vorsprechen**
+  einschaltest, spielt das Gerät beim Klingeln deine Aufnahme laut ab.
 - **Im Ordner für mehrere Geräte**: Nur wenn du einen solchen Ordner
   wählst, legt die App dort eine Datei mit allen Erinnerungen ab, auch mit
   den erledigten, und liest die Dateien deiner anderen Geräte. Sie ist nicht

@@ -55,6 +55,14 @@ class Settings(private val file: Path) {
             store()
         }
 
+    /** Whether a ringing reminder also says what was said. Off until somebody wants it: others would hear it too. */
+    var voice: Boolean
+        @Synchronized get() = values.getProperty("voice") == "true"
+        @Synchronized set(value) {
+            values.setProperty("voice", value.toString())
+            store()
+        }
+
     val device: String
         @Synchronized get() = values.getProperty("device")
             ?: UUID.randomUUID().toString().replace("-", "").take(12).also {

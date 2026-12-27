@@ -22,6 +22,9 @@ bis du antwortest. Alles geschieht auf deinem Computer, ohne Internet.
 
 - Es klingelt eine Minute lang und danach alle fünf Minuten wieder, bis du auf
   **Erledigt**, **10 Minuten** oder **1 Stunde** klickst.
+- Mit **Beim Klingeln vorsprechen** im Menü hörst du zwischen den
+  Glockenschlägen deine eigene Aufnahme. Das geht nur für Erinnerungen, die
+  du an diesem Computer gesprochen hast. Wer in der Nähe ist, hört mit.
 - **Es klingelt nur, solange der Computer läuft und RingABell gestartet ist.**
   Schläft der Computer oder ist er aus, klingelt es, sobald er wieder an ist
   und RingABell läuft. Verlass dich für Wichtiges auf dein Handy.

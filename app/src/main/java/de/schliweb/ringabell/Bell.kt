@@ -14,7 +14,8 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
-import de.schliweb.ringabell.core.bellStrokes
+import de.schliweb.ringabell.core.ringing
+import java.io.File
 
 /** Sound and vibration. The sound is computed: no file can be missing, also right after a restart. */
 class Bell(context: Context) {
@@ -28,14 +29,15 @@ class Bell(context: Context) {
         AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attributes).build()
     private var track: AudioTrack? = null
 
-    fun start() {
+    /** [recording]: what was said, to be heard between the strokes. */
+    fun start(recording: File? = null) {
         @Suppress("DEPRECATION") // the one that takes attributes on every version
         vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 500, 300, 500, 1700), 0), attributes)
         // Not into somebody's ear during a call.
         if (audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION) return
         try {
             audio.requestAudioFocus(focus)
-            val pcm = bellStrokes(RATE)
+            val pcm = ringing(RATE, recording)
             track = AudioTrack.Builder()
                 .setAudioAttributes(attributes)
                 .setAudioFormat(

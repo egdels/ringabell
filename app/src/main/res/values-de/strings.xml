@@ -60,6 +60,7 @@
     <string name="play">Anhören</string>
     <string name="stop_playing">Anhalten</string>
     <string name="no_recording">Die Aufnahme lässt sich nicht abspielen.</string>
+    <string name="voice">Beim Klingeln vorsprechen</string>
     <string name="add_widget">Auf den Startbildschirm</string>
     <string name="widget_description">Einmal tippen und eine Erinnerung sprechen</string>
     <string name="section_asks">Offene Fragen</string>

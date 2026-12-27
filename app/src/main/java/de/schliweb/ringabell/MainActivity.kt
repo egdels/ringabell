@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -242,6 +243,15 @@ private fun TopBar(onDevices: () -> Unit, onLanguage: () -> Unit, onPage: (Page)
                         SpeakWidget.add(context)
                     })
                 }
+                var voice by remember { mutableStateOf(Voice.on(context)) }
+                DropdownMenuItem(
+                    { Text(stringResource(R.string.voice)) },
+                    {
+                        voice = !voice
+                        Voice.set(context, voice)
+                    },
+                    trailingIcon = { Checkbox(voice, null) },
+                )
                 DropdownMenuItem({ Text(stringResource(R.string.sync_title)) }, {
                     open = false
                     onDevices()

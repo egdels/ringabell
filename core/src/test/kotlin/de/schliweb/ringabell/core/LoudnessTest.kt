@@ -86,4 +86,30 @@ class LoudnessTest {
             file.delete()
         }
     }
+
+    @Test
+    fun theBellSaysWhatWasSaid() {
+        val file = File.createTempFile("ringabell", ".wav")
+        try {
+            val bell = bellStrokes(44_100)
+            // One second of quiet words between two seconds of nothing and five.
+            WavFile(file, rate).use { it.add(FloatArray(2 * rate) + tone(0.01f, 1.0) + FloatArray(5 * rate)) }
+            val rings = ringing(44_100, file)
+            assertTrue(rings.copyOf(bell.size).contentEquals(bell))
+            val seconds = (rings.size - bell.size) / 44_100.0
+            assertEquals(1.0 + 0.35 + 0.7, seconds, 0.15)
+            // Loud enough beside the bell.
+            assertTrue(rings.drop(bell.size).maxOf { abs(it.toInt()) } > 5000)
+            // Nothing said, no recording, or not one of ours: the bell alone.
+            WavFile(file, rate).use { it.add(FloatArray(3 * rate)) }
+            assertTrue(ringing(44_100, file).contentEquals(bell))
+            assertTrue(ringing(44_100, null).contentEquals(bell))
+            assertTrue(ringing(44_100, File(file.path + ".gone")).contentEquals(bell))
+            // A long story is cut.
+            WavFile(file, rate).use { it.add(tone(0.1f, 40.0)) }
+            assertEquals(20.7, (ringing(44_100, file).size - bell.size) / 44_100.0, 0.1)
+        } finally {
+            file.delete()
+        }
+    }
 }

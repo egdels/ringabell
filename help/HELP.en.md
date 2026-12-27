@@ -59,6 +59,10 @@ Everything happens on your phone, without the internet.
 ## When it rings
 
 - RingABell rings for a minute, and again every five minutes, at night too.
+- With **Say it when it rings** in the menu you hear your own recording
+  between the strokes of the bell: what you said, in your voice. This works
+  only on the device you spoke to, and only after the first unlocking.
+  Whoever is near hears it too.
 - **Done** ends the reminder. If it repeats, it rings again the next time.
 - **10 minutes** and **1 hour** put it off.
 - The volume is the one for alarms in the settings of your phone.

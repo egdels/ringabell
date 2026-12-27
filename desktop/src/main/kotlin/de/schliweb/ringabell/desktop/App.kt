@@ -147,7 +147,9 @@ class App(home: Path, private val bell: Bell = Bell()) {
 
     private fun ring() {
         ringing = true
-        bell.start()
+        // The latest first: it is the one that has just begun.
+        val said = book.reminders.filter { it.waiting }.maxByOrNull { it.due ?: it.said }?.recording
+        bell.start(said?.takeIf { settings.voice }?.let(recordings::resolve))
         ending?.cancel(false)
         ending = clock.schedule(::silence, 60, TimeUnit.SECONDS)
         screen?.ringing()

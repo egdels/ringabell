@@ -13,6 +13,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
+import java.io.File
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -49,7 +50,8 @@ class RingService : Service() {
         Notices.sync(this, except = reminder.id)
         awake.acquire(RING_MILLIS + 5_000)
         bell.stop()
-        bell.start()
+        // Its recording is in the storage that opens with the first unlocking: before that the bell rings alone.
+        bell.start(reminder.recording?.takeIf { Voice.on(this) }?.let { File(File(filesDir, "recordings"), it) })
         handler.removeCallbacks(quiet)
         handler.postDelayed(quiet, RING_MILLIS)
         // Perhaps somebody has already answered on another device.

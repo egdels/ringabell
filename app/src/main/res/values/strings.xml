@@ -65,6 +65,7 @@
     <string name="play">Listen</string>
     <string name="stop_playing">Stop</string>
     <string name="no_recording">The recording cannot be played.</string>
+    <string name="voice">Say it when it rings</string>
     <string name="add_widget">Add to home screen</string>
     <string name="widget_description">Tap once and speak a reminder</string>
     <string name="section_asks">Open questions</string>

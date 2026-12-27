@@ -61,6 +61,10 @@ antwortest. Alles geschieht auf deinem Handy, ohne Internet.
 
 - RingABell klingelt eine Minute lang und danach alle fünf Minuten wieder,
   auch nachts.
+- Mit **Beim Klingeln vorsprechen** im Menü hörst du zwischen den
+  Glockenschlägen deine eigene Aufnahme: was du gesagt hast, mit deiner
+  Stimme. Das geht nur auf dem Gerät, auf dem du gesprochen hast, und erst
+  nach dem ersten Entsperren. Wer in der Nähe ist, hört mit.
 - **Erledigt** beendet die Erinnerung. Wiederholt sie sich, klingelt sie
   beim nächsten Termin wieder.
 - **10 Minuten** und **1 Stunde** verschieben sie.

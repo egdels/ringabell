@@ -112,6 +112,9 @@ class MainWindow(private val app: App, private val onLanguage: (Language?) -> Un
     private fun menu() = JPopupMenu().apply {
         fun item(text: String, action: () -> Unit) = add(JMenuItem(text).apply { addActionListener { action() } })
         item(say("Mehrere Geräte", "Several devices")) { devices(this@MainWindow, app) }
+        add(JCheckBoxMenuItem(say("Beim Klingeln vorsprechen", "Say it when it rings"), app.settings.voice).apply {
+            addActionListener { app.settings.voice = isSelected }
+        })
         if (Autostart.possible) {
             add(JCheckBoxMenuItem(say("Beim Anmelden starten", "Start at login"), Autostart.on).apply {
                 addActionListener { Autostart.on = isSelected }

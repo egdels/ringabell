@@ -5,7 +5,7 @@ package de.schliweb.ringabell.desktop
 
 import de.schliweb.ringabell.core.WavFile
 import de.schliweb.ringabell.core.spoken
-import de.schliweb.ringabell.core.bellStrokes
+import de.schliweb.ringabell.core.ringing
 import java.awt.Toolkit
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -19,11 +19,12 @@ import javax.sound.sampled.LineEvent
 open class Bell {
     private var clip: Clip? = null
 
+    /** [recording]: what was said, to be heard between the strokes. */
     @Synchronized
-    open fun start() {
+    open fun start(recording: Path? = null) {
         stop()
         try {
-            val pcm = bellStrokes(RATE)
+            val pcm = ringing(RATE, recording?.toFile())
             val bytes = ByteBuffer.allocate(pcm.size * 2).order(ByteOrder.LITTLE_ENDIAN)
             pcm.forEach { bytes.putShort(it) }
             clip = AudioSystem.getClip().apply {
