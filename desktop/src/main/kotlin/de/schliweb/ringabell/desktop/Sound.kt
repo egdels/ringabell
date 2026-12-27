@@ -3,6 +3,8 @@
 
 package de.schliweb.ringabell.desktop
 
+import de.schliweb.ringabell.core.WavFile
+import de.schliweb.ringabell.core.spoken
 import de.schliweb.ringabell.core.bellStrokes
 import java.awt.Toolkit
 import java.nio.ByteBuffer
@@ -52,9 +54,14 @@ class Player {
 
     fun play(file: Path, onEnd: () -> Unit) {
         stop()
+        val (rate, samples) = WavFile.read(file.toFile()) ?: throw java.io.IOException("not a recording: $file")
+        // As loud as speech: the microphone gives it much quieter.
+        val pcm = spoken(samples, rate)
+        val bytes = ByteBuffer.allocate(pcm.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+        pcm.forEach { bytes.putShort(it) }
         val new = AudioSystem.getClip()
         new.addLineListener { if (it.type == LineEvent.Type.STOP) onEnd() }
-        AudioSystem.getAudioInputStream(file.toFile()).use(new::open)
+        new.open(AudioFormat(rate.toFloat(), 16, 1, true, false), bytes.array(), 0, bytes.capacity())
         clip = new
         new.start()
     }

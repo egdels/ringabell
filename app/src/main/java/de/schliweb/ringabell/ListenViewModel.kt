@@ -5,7 +5,8 @@ package de.schliweb.ringabell
 
 import android.app.Application
 import android.media.AudioAttributes
-import android.media.MediaPlayer
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.getValue
@@ -20,8 +21,10 @@ import de.schliweb.ringabell.core.Reminder
 import de.schliweb.ringabell.core.Schedule
 import de.schliweb.ringabell.core.WavFile
 import de.schliweb.ringabell.core.likelyWords
+import de.schliweb.ringabell.core.spoken
 import de.schliweb.ringabell.core.understand
 import java.io.File
+import java.io.IOException
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -171,7 +174,7 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
     /** The reminder whose recording is heard. */
     var playing by mutableStateOf<Int?>(null)
         private set
-    private var player: MediaPlayer? = null
+    private var player: AudioTrack? = null
 
     /** Plays the recording, or stops it. */
     fun play(reminder: Reminder) {
@@ -179,17 +182,33 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
         silence()
         val name = reminder.recording
         if (again || busy || name == null) return
-        val new = MediaPlayer()
-        player = new
         try {
-            new.setAudioAttributes(
-                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
-            )
-            new.setDataSource(File(recordings, name).path)
-            new.setOnCompletionListener { silence() }
-            new.prepare()
-            new.start()
+            val (rate, samples) = WavFile.read(File(recordings, name)) ?: throw IOException("not a recording")
+            // As loud as speech: the microphone gives it much quieter.
+            val pcm = spoken(samples, rate)
+            val new = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
+                )
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .setBufferSizeInBytes(pcm.size * 2)
+                .build()
+            player = new
+            new.write(pcm, 0, pcm.size)
+            new.notificationMarkerPosition = pcm.size
+            new.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener {
+                override fun onMarkerReached(track: AudioTrack) {
+                    if (player === track) silence()
+                }
+
+                override fun onPeriodicNotification(track: AudioTrack) = Unit
+            })
+            new.play()
             playing = reminder.id
         } catch (e: Exception) {
             Log.w("RingABell", "recording cannot be played", e)

@@ -32,5 +32,19 @@ class WavFile(file: File, private val rate: Int) : AutoCloseable {
 
     companion object {
         const val HEADER = 44
+
+        /** What a [WavFile] wrote: its rate and its samples. Null if [file] is not one. */
+        fun read(file: File): Pair<Int, FloatArray>? {
+            val bytes = try {
+                file.readBytes()
+            } catch (_: java.io.IOException) {
+                return null
+            }
+            if (bytes.size <= HEADER || String(bytes, 0, 4, Charsets.ISO_8859_1) != "RIFF") return null
+            val all = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            val rate = all.getInt(24)
+            if (all.getShort(20).toInt() != 1 || all.getShort(22).toInt() != 1 || all.getShort(34).toInt() != 16 || rate <= 0) return null
+            return rate to FloatArray((bytes.size - HEADER) / 2) { all.getShort(HEADER + 2 * it) / 32768f }
+        }
     }
 }
