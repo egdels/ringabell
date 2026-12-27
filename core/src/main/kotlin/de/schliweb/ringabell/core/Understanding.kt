@@ -12,10 +12,23 @@ import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 
 /** Takes a sentence apart: what, on which day, at what time. What is not clear becomes a question. */
-fun understand(sentence: String, now: LocalDateTime, language: Language): Draft = when (language) {
-    Language.GERMAN -> GermanUnderstanding(sentence, now)
-    Language.ENGLISH -> EnglishUnderstanding(sentence, now)
-}.draft()
+fun understand(sentence: String, now: LocalDateTime, language: Language): Draft = try {
+    // What is longer was not said in one breath.
+    val said = sentence.take(LONGEST)
+    when (language) {
+        Language.GERMAN -> GermanUnderstanding(said, now)
+        Language.ENGLISH -> EnglishUnderstanding(said, now)
+    }.draft()
+} catch (_: RuntimeException) {
+    nothing(sentence, now)
+} catch (_: StackOverflowError) {
+    nothing(sentence, now)
+}
+
+private const val LONGEST = 1000
+
+/** No sentence may stop the app, as it is read again at every start: then nothing is understood, and all is asked. */
+private fun nothing(sentence: String, now: LocalDateTime) = Draft(sentence.replace(Regex("\\s+"), " ").trim().take(LONGEST), now)
 
 /** Not inside a word; \b is ASCII only on some Java versions. */
 internal const val START = "(?<![\\p{L}\\d])"
@@ -49,6 +62,9 @@ internal abstract class Understanding(sentence: String, protected val now: Local
     protected var timeUnclear = false
     protected val parts = mutableSetOf<Part>()
     protected var exact: LocalDateTime? = null
+
+    /** Where a number stands behind an hour that may be its minutes or the first word of the title, and the number. */
+    protected var counted: Pair<IntRange, Int>? = null
 
     /** Words around the title that do not belong to it. */
     protected abstract val leading: Regex
@@ -138,8 +154,10 @@ internal abstract class Understanding(sentence: String, protected val now: Local
     }
 
     /** Times that [read] finds in a match: for each what it can mean, in minutes of the day; null is no time. */
-    protected fun collect(pattern: String, read: (List<String>) -> List<List<Int>?>) = takeMatches(pattern) {
-        val times = read(it.groupValues)
+    protected fun collect(pattern: String, read: (List<String>) -> List<List<Int>?>) = collectMatches(pattern) { read(it.groupValues) }
+
+    protected fun collectMatches(pattern: String, read: (MatchResult) -> List<List<Int>?>) = takeMatches(pattern) {
+        val times = read(it)
         if (times.any { time -> time == null }) timeUnclear = true
         else found += it.range to times.filterNotNull()
     }
@@ -161,8 +179,13 @@ internal abstract class Understanding(sentence: String, protected val now: Local
     private fun narrow(options: List<Int>, part: Part): List<Int> {
         if (options.size == 1) {
             val only = options.single()
-            // Twelve at night is the end of the day.
-            return if (part == Part.NIGHT && only / 60 == 12) listOf(MIDNIGHT + only % 60).filter { it <= MIDNIGHT }.ifEmpty { options } else options
+            val hour = only / 60
+            return when {
+                // Twelve at night is the end of the day, and half past twelve the beginning of the next.
+                part == Part.NIGHT && hour == 12 -> listOf(if (only % 60 == 0) MIDNIGHT else only % 60)
+                contradicts(hour, part) -> emptyList()
+                else -> options
+            }
         }
         val hour = options.first() / 60
         val late = when (part) {
@@ -173,6 +196,15 @@ internal abstract class Understanding(sentence: String, protected val now: Local
             Part.NIGHT -> if (hour >= night.second) true else if (hour <= night.first) false else return options
         }
         return listOf(if (late) options.last() else options.first())
+    }
+
+    /** "15 Uhr nachts": one of the two was misheard. */
+    private fun contradicts(hour: Int, part: Part) = when (part) {
+        Part.MORNING, Part.FORENOON -> hour in 13..23
+        Part.NOON -> hour in 16..24 || hour == 0
+        Part.AFTERNOON -> hour in 20..24 || hour == 0
+        Part.EVENING -> hour in 12..15
+        Part.NIGHT -> hour in 6..17
     }
 
     private fun result(): Draft {
@@ -191,6 +223,7 @@ internal abstract class Understanding(sentence: String, protected val now: Local
         var narrowed = if (timeUnclear) emptyList() else found.flatMap { it.second }.map { all ->
             if (part == null) all else all.groupBy { it % (12 * 60) }.values.flatMap { narrow(it, part) }.sorted()
         }
+        if (narrowed.any { it.isEmpty() }) narrowed = emptyList()
 
         val once = (day as? Days.Once)?.date
         fun dayOrNext() {
@@ -219,13 +252,15 @@ internal abstract class Understanding(sentence: String, protected val now: Local
             dayUnclear = day == null && (dayUnclear || days.isNotEmpty()),
             times = narrowed.map { it.map(::time) },
             part = part,
+            minutes = counted?.takeIf { narrowed.isNotEmpty() }?.let { (place, minute) -> Minutes(minute, title(place)) },
         )
     }
 
     private fun time(minutes: Int): LocalTime = LocalTime.of(minutes / 60 % 24, minutes % 60)
 
-    private fun title(): String {
-        val kept = original.indices.joinToString("") { if (rest[it] == BLOT) " " else original[it].toString() }
+    /** What is left of the sentence, also without what stands at [without]. */
+    private fun title(without: IntRange = IntRange.EMPTY): String {
+        val kept = original.indices.joinToString("") { if (rest[it] == BLOT || it in without) " " else original[it].toString() }
         var text = kept.replace(Regex("\\s+"), " ").replace(Regex(" (?=[,.!?])"), "")
         while (true) {
             val shorter = text.trim(' ', ',', '.', '!', '?', ':', ';', '-').replace(leading, "").replace(trailing, "")

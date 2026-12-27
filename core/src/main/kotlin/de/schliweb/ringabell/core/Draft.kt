@@ -22,6 +22,9 @@ sealed interface Question {
     data class Half(val index: Int, val options: List<LocalTime>) : Question
 }
 
+/** With this [minute] chosen, the number that was said behind the hour is no longer in the [title]. */
+data class Minutes(val minute: Int, val title: String)
+
 enum class Part { MORNING, FORENOON, NOON, AFTERNOON, EVENING, NIGHT }
 
 /**
@@ -39,6 +42,8 @@ data class Draft(
     /** For every time that was said what it can mean, one or two times of day. */
     val times: List<List<LocalTime>> = emptyList(),
     val part: Part? = null,
+    /** "15 Uhr 20 Liegestütze": twenty past, or twenty of them. The times hold both. */
+    val minutes: Minutes? = null,
 ) {
     private val today: LocalDate = now.toLocalDate()
 
@@ -51,10 +56,14 @@ data class Draft(
         if (possible.isNotEmpty() && possible.all { it.size == 1 }) possible.map { it.single() }.distinct().sorted()
         else null
 
+    /** Several times, some of them over today: the rest of today, or all of them tomorrow? */
+    private val split: Boolean = days == null && !dayUnclear && clearTimes != null &&
+        today.atTime(clearTimes.first()) <= now && today.atTime(clearTimes.last()) > now
+
     /** Only a time: the next time the clock shows it. */
     private val effectiveDays: Days? = when {
         days != null -> days
-        dayUnclear || clearTimes == null -> null
+        dayUnclear || clearTimes == null || split -> null
         else -> Days.Once(if (today.atTime(clearTimes.first()) > now) today else today.plusDays(1))
     }
 
@@ -65,6 +74,7 @@ data class Draft(
         if (title.isBlank()) add(Question.What)
         when {
             over -> add(Question.Day(emptyList()))
+            split -> add(Question.Day(listOf(today, today.plusDays(1))))
             days == null && (dayUnclear || times.isEmpty()) -> add(Question.Day(dayOptions))
         }
         if (times.isEmpty()) add(Question.Time(part))
@@ -74,9 +84,16 @@ data class Draft(
     val schedule: Schedule? =
         if (questions.isEmpty() && effectiveDays != null && clearTimes != null) Schedule(effectiveDays, clearTimes) else null
 
-    fun withTitle(title: String) = copy(title = title.trim())
+    fun withTitle(title: String) = copy(title = title.trim(), minutes = null)
     fun withDays(days: Days) = copy(days = days, dayUnclear = false, dayOptions = emptyList())
-    fun withTime(time: LocalTime) = copy(times = listOf(listOf(time)))
-    fun withHalf(index: Int, time: LocalTime) =
-        copy(times = times.mapIndexed { i, options -> if (i == index) listOf(time) else options })
+    fun withTime(time: LocalTime) = copy(times = listOf(listOf(time)), minutes = null)
+    fun withHalf(index: Int, time: LocalTime): Draft {
+        // Only the time with the number behind it has meanings with and without those minutes.
+        val counted = minutes?.takeIf { times[index].map(LocalTime::getMinute).distinct().size > 1 }
+        return copy(
+            times = times.mapIndexed { i, options -> if (i == index) listOf(time) else options },
+            title = counted?.takeIf { time.minute == it.minute }?.title ?: title,
+            minutes = if (counted == null) minutes else null,
+        )
+    }
 }

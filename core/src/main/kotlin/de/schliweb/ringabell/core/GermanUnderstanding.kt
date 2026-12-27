@@ -21,12 +21,21 @@ internal class GermanUnderstanding(sentence: String, now: LocalDateTime) : Under
         dates()
         clock()
         partsOfDay()
+        // "jeden" with something unknown, "zweimal die Woche": once would be wrong.
+        val often = "(?:$NUMBER ?mal|mehrmals) (?:am|im|pro|die|in der|jede[nrs]?) (?:tag|woche|monat|jahr)"
+        if (days.isEmpty() && (has("jede[nrsm]?") || has("(?:monatlich|wöchentlich|jährlich)") || has(often))) dayUnclear = true
     }
 
     // "in zwanzig Minuten", "in anderthalb Stunden", "in drei Tagen"
     private fun durations() {
-        val amount = "(\\d+,5|(?:ein|zwei|drei|vier)einhalb|anderthalb|(?:einer )?(?:halben|dreiviertel|viertel)|$NUMBER)"
+        val amount = "(\\d{1,3},5|(?:ein|zwei|drei|vier)einhalb|anderthalb|(?:einer )?(?:halben|dreiviertel|viertel)|$NUMBER)"
         val unit = "(minuten?|stunden?|viertelstunde|dreiviertelstunde|tag(?:en)?|wochen?|monat(?:en)?|jahr(?:en)?)"
+        // "in zwei Stunden dreißig Minuten"; with days it would be a count: "in zwei Tagen zehn Minuten Yoga"
+        take("in (?:etwa |ungefähr |circa )?$amount ?stunden? ($NUMBER) minuten?") { (_, amountText, more) ->
+            val value = amount(amountText)
+            if (exact != null || value <= 0) timeUnclear = true
+            else exact = now.plusSeconds(((value * 60 + number(more)) * 60).toLong())
+        }
         take("in (?:etwa |ungefähr |circa )?$amount ?$unit(?: und $NUMBER minuten?)?") { (all, amountText, unitText) ->
             val value = amount(amountText)
             val minutes = when {
@@ -61,6 +70,10 @@ internal class GermanUnderstanding(sentence: String, now: LocalDateTime) : Under
     }
 
     private fun repeats() {
+        // Over: any day to come would be wrong.
+        take("(?:am |an |im |in der )?(?:letzte[nrsm]?|vergangene[nrsm]?|vorige[nrsm]?) (?:$WEEKDAY|woche|monat|jahr|nacht)") { dayUnclear = true }
+        take("(?:vor)?gestern") { dayUnclear = true }
+
         // Not supported: better a question than a wrong day.
         take("(?:am |jeden |an jedem )?(?:$ORDINAL|letzten) $WEEKDAY (?:im|des|jeden) monats?") { dayUnclear = true }
         if (has("im monat") || has("(?:nächsten|kommenden) monat")) dayUnclear = true
@@ -69,13 +82,15 @@ internal class GermanUnderstanding(sentence: String, now: LocalDateTime) : Under
         take("(?:jeden monat|monatlich) am ($ORDINAL)") { addMonthly(ordinal(it[1])) }
         take("(?:an )?jeden ($ORDINAL) (?:des monats|im monat)") { addMonthly(ordinal(it[1])) }
         take("am ($ORDINAL) (?:jeden|eines jeden) monats") { addMonthly(ordinal(it[1])) }
+        take("(?:immer am|(?:an )?jede[nm]) ($ORDINAL)$ALONE") { addMonthly(ordinal(it[1])) }
+        take("(?:jeden monat|monatlich)") { dayUnclear = true }
 
-        take("(?:jeden tag|täglich|jeden)(?= $PART$END)") { days += Days.Daily(1, today) }
+        take("(?:jeden tag|täglich|jeden?)(?= $PART$END)") { days += Days.Daily(1, today) }
         take("(?:jeden tag|täglich)") { days += Days.Daily(1, today) }
         take("(?:jeden ($ORDINAL) tag|alle ($NUMBER) tage)") {
             addEvery(if (it[1].isNotEmpty()) ordinal(it[1]) else number(it[2])) { n -> Days.Daily(n, today) }
         }
-        take("(?:an )?(?:werktags|wochentags|unter der woche|jeden werktag)") {
+        take("(?:an )?(?:werktags|wochentags|arbeitstags|unter der woche|jeden (?:werktag|wochentag|arbeitstag)|(?:werktagen|wochentagen|arbeitstagen))") {
             days += Days.Weekly(DayOfWeek.entries.toSet() - WEEKEND, 1, today)
         }
         take("jedes wochenende") { days += Days.Weekly(WEEKEND, 1, today) }
@@ -93,15 +108,17 @@ internal class GermanUnderstanding(sentence: String, now: LocalDateTime) : Under
             val count = Math.floorMod(weekdays(to).single().value - first.value, 7)
             addWeekly((0..count).map { first.plus(it.toLong()) }, 1)
         }
-        val list = "$WEEKDAY(?:s|$PART?s?)?(?:(?:,| und|, und) (?:am |jeden )?$WEEKDAY(?:s|$PART?s?)?)*"
+        val list = "$WEEKDAY(?:s|$PART?s?)?(?:(?:,| und|, und) (?:am |jeden )?$WEEKDAY(?:s|$PART?s?)?){0,$MOST}"
+        // "Erinnerung für Sonntag" is on Sunday, but "ein Geschenk für Sonntag kaufen" may only be about it.
+        take("(?:(?:neue )?erinnerung|erinner[en]? mich|termin) für(?= $WEEKDAY)") {}
         take("(?:an )?jeden (?:($ORDINAL) )?($list)") {
             partIn(it[2])
             addWeekly(weekdays(it[2]), if (it[1].isEmpty()) maxOf(weeks, 1) else ordinal(it[1]))
             weeks = 0
         }
-        takeMatches("(?:am |immer |immer am )?(${list})") {
+        takeMatches("(?<!\\p{L} für )(?:am |(?<!\\p{L} )für |immer |immer am )?(${list})") {
             val text = it.groupValues[1]
-            val repeated = weeks > 0 || it.value.startsWith("immer") || Regex("${WEEKDAY}s$END").containsMatchIn(text)
+            val repeated = weeks > 0 || it.value.startsWith("immer") || Regex("$WEEKDAY$PART?s$END").containsMatchIn(text)
             if (repeated) {
                 partIn(text)
                 addWeekly(weekdays(text), maxOf(weeks, 1))
@@ -111,6 +128,9 @@ internal class GermanUnderstanding(sentence: String, now: LocalDateTime) : Under
             }
         }
         if (weeks > 0) dayUnclear = true
+        Regex("$START\\p{L}+ für ($WEEKDAY)$END").find(rest)?.let {
+            if (days.isEmpty() && !dayUnclear) offer(listOf(coming(weekdays(it.groupValues[1]).single())))
+        }
     }
 
     private fun partIn(text: String) =
@@ -130,8 +150,8 @@ internal class GermanUnderstanding(sentence: String, now: LocalDateTime) : Under
             named.size > 1 -> dayUnclear = true
             nextWeek -> days += Days.Once(today.monday().plusWeeks(1).with(TemporalAdjusters.nextOrSame(day)))
             Regex("übernächste[nr]?$").containsMatchIn(before) -> days += Days.Once(date.plusWeeks(1))
-            // Later this week or in the next one: people mean both.
-            Regex("nächste[nr]?$").containsMatchIn(before) && date.monday() == today.monday() ->
+            // Very soon, or in the week after that: people mean both.
+            Regex("nächste[nr]?$").containsMatchIn(before) && (date.monday() == today.monday() || date == today.plusDays(1)) ->
                 offer(listOf(date, date.plusWeeks(1)))
             Regex("(?:nächste|kommende)[nr]?$").containsMatchIn(before) -> days += Days.Once(date)
             // Said on that very day.
@@ -142,20 +162,30 @@ internal class GermanUnderstanding(sentence: String, now: LocalDateTime) : Under
 
     private fun dates() {
         val hadWeekday = days.isNotEmpty() || dayUnclear
-        if (!hadWeekday && has("(?:nächste|kommende|diese) woche")) dayUnclear = true
+        val week = "(?:nächste[nr]?|kommende[nr]?|diese[r]?|übernächste[nr]?) woche"
+        if (!hadWeekday && has(week)) dayUnclear = true
         take("(?:am |in der )?(?:nächste|kommende|diese|übernächste)[nrs]? ?(?:woche)?(?= ?$BLOT)") {}
-        take("(?:nächste[nr]?|kommende[nr]?) woche") {}
+        take("(?:in der |anfang |mitte |ende )?$week") {}
+        take("(?:am |zum |bis )?(?:anfang|mitte|ende) (?:des |der |dieses |dieser |nächsten |kommenden )?(?:monats|woche|jahres)") { dayUnclear = true }
+        take("(?:im )?(?:nächste[sn]|kommende[sn]) (?:jahr|monat)") { dayUnclear = true }
 
         val yearly = has("(?:jedes jahr|jährlich)")
         take("(?:jedes jahr|jährlich)") {}
         val lead = "(?:am |den |der |dem |zum |vom )*"
         take("$lead($ORDINAL) ($MONTH)(?: (\\d{4}))?") { addDate(ordinal(it[1]), month(it[2]), it[3], yearly) }
+        // "am zwölften fünften"
+        take("$lead($ORDINAL) ($ORDINAL_WORD)(?: (\\d{4}))?") {
+            if (ordinal(it[2]) <= 12) addDate(ordinal(it[1]), ordinal(it[2]), it[3], yearly) else dayUnclear = true
+        }
         take("$lead(\\d{1,2})\\. ?(\\d{1,2})\\.(\\d{4}|\\d{2})?(?! ?uhr)") {
             addDate(it[1].toInt(), it[2].toInt(), it[3], yearly)
         }
         take("(?:am |den )(\\d{1,2})\\.(\\d{1,2})(?! ?uhr)") { addDate(it[1].toInt(), it[2].toInt(), "", yearly) }
-        take("am ($ORDINAL)") {
-            addDayOfMonth(ordinal(it[1]))
+        take("am (\\d{1,2}\\.)") { addDayOfMonth(ordinal(it[1])) }
+        take("am ($ORDINAL_WORD)$ALONE") { addDayOfMonth(ordinal(it[1])) }
+        // "am ersten Weihnachtstag", "am dritten Advent": hardly the day of the month.
+        Regex("${START}am ($ORDINAL_WORD)$END").find(rest)?.let {
+            if (days.isEmpty() && !dayUnclear) offer(listOfNotNull(dayOfMonth(ordinal(it.groupValues[1]))))
         }
         if (yearly && days.none { it is Days.Yearly }) dayUnclear = true
 
@@ -190,18 +220,46 @@ internal class GermanUnderstanding(sentence: String, now: LocalDateTime) : Under
 
         // "15, 17, 18 und 19 Uhr", "14:30 Uhr", "von 9 bis 10 Uhr" (rings at the beginning)
         val single = "$NUMBER(?:[:.]\\d{2})?"
+        val before = "(?:$single(?:,| und|, und) (?:um )?){0,$MOST}"
+        fun all(text: String) = Regex("$START$single").findAll(text).map { time -> time.value }.toList()
         collect("(?:von )?($single)(?: uhr)? bis $single uhr") { listOf(clockTime(it[1])) }
-        collect("$lead($single(?:(?:,| und|, und) (?:um )?$single)*) uhr(?: (\\d{2}|$NUMBER_WORD)$END(?! uhr))?") {
-            val spoken = Regex("$START$single").findAll(it[1]).map { time -> time.value }.toList()
-            val minutes = it[2].takeIf(String::isNotEmpty)?.let(::number) ?: 0
-            if (minutes == 0) spoken.map(::clockTime)
-            else spoken.dropLast(1).map(::clockTime) + clockTime(number(spoken.last().substringBefore(':')), minutes)
+        // "8.30 Uhr zwei Tabletten": the minutes are said already.
+        collect("$lead($before$NUMBER[:.]\\d{2}) uhr") { all(it[1]).map(::clockTime) }
+
+        // A number behind the hour: its minutes ("14 Uhr 30."), a count ("20 Uhr eine Tablette", "15 Uhr 20 Euro"),
+        // or nobody can tell ("15 Uhr 20 Liegestütze").
+        val unit = "(?:minuten?|stunden?|sekunden?|tagen?|wochen?|monaten?|jahren?|euro|cent|prozent|grad|kilo|gramm|liter|meter|kilometer|stück|mal)$END"
+        val small = "(?:und|oder|sowie|mit|für|zum|zur|bei|beim|an|am|im|in|auf|aus|von|vom|nach|zu|den|die|das|der|dem|des|bitte|noch|nicht|" +
+            "wieder|früh|frühs|morgens|vormittags|mittags|nachmittags|abends|nachts)$END"
+        val noCount = "$END(?! uhr$END)(?! $unit)"
+        val noWord = "(?! (?!$small)[\\p{L}\\d])"
+        fun withMinutes(match: MatchResult): List<List<Int>?> {
+            val spoken = all(match.groupValues[1])
+            val first = spoken.dropLast(1).map(::clockTime)
+            val hour = number(spoken.last())
+            val whole = clockTime(hour, 0)
+            val said = match.groupValues[2]
+            val maybe = match.groups[3]
+            val more = if (maybe != null && counted == null) clockTime(hour, number(maybe.value)) else null
+            return when {
+                said.isNotEmpty() -> first + listOf(clockTime(hour, number(said)))
+                whole == null || more == null || number(maybe!!.value) == 0 -> first + listOf(whole)
+                else -> {
+                    counted = maybe.range to number(maybe.value)
+                    first + listOf((whole + more).sorted())
+                }
+            }
         }
+        collectMatches(
+            "$lead($before$NUMBER) uhr(?: (\\d{2}|$MINUTE_WORD)$noCount$noWord)?(?:(?= (\\d{2}|$ROUND_WORD)$noCount))?", ::withMinutes,
+        )
         collect("$lead(\\d{1,2}:\\d{2})") { listOf(clockTime(it[1])) }
+        collect("(?:um |gegen |ab )(\\d{1,2}\\.\\d{2})(?![.\\d])") { listOf(clockTime(it[1])) }
         collect("(?:um )?mitternacht") { listOf(listOf(MIDNIGHT)) }
-        collect("(?:um |gegen )($NUMBER)(?! (?:tage|wochen|stunden|minuten|euro|prozent)$END)") {
-            listOf(clockTime(number(it[1]), 0))
-        }
+        // "um acht dreißig"
+        collectMatches(
+            "(?:um |gegen )($NUMBER)(?! $unit)(?: (\\d{2}|$TENS_WORD)$noCount$noWord)?(?:(?= (\\d{2}|$TENS_WORD)$noCount))?", ::withMinutes,
+        )
 
         connect("und|sowie")
     }
@@ -227,6 +285,12 @@ internal class GermanUnderstanding(sentence: String, now: LocalDateTime) : Under
     }
 
     private companion object {
+        /** Behind a day of the month: nothing, or what was understood or will be. */
+        const val ALONE = "(?= ?(?:$|[,.$BLOT]|um |gegen |ab |bis ))"
+
+        /** In one list; more of them are not said, and too many are too much for the patterns. */
+        const val MOST = 20
+
         /** "Viertel nach Neunzahnarzt": the recogniser glues the hour to the next word. */
         fun unglue(text: String): String =
             Regex("(?<![\\p{L}\\d])((?:viertel (?:vor|nach)|halb) )($NUMBER_WORD)(\\p{L}{4,})", RegexOption.IGNORE_CASE)

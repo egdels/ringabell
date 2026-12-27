@@ -206,4 +206,42 @@ class EnglishTest {
         clear("Pick up the parcel on Friday at 2.30pm.", "Pick up the parcel", "2026-12-25T14:30")
         clear("Every other Friday at 8 a.m. Cleanup.", "Cleanup", "2026-12-25T08:00")
     }
+
+    @Test
+    fun aNumberAloneIsNotATime() {
+        asks("take 2 tomorrow morning", "Take 2", Question.Time(Part.MORNING))
+        asks("feed the two tonight", "Feed the two", Question.Time(Part.NIGHT))
+        clear("take 2 tomorrow at 9 in the morning", "Take 2", "2026-12-25T09:00")
+        clear("dentist tomorrow at 3 in the afternoon", "Dentist", "2026-12-25T15:00")
+    }
+
+    @Test
+    fun rangesWithADash() {
+        clear("meeting 2-4 pm tomorrow", "Meeting", "2026-12-25T14:00")
+        clear("meeting 10-11 am tomorrow", "Meeting", "2026-12-25T10:00")
+    }
+
+    @Test
+    fun daysThatAreNotClearAreAsked() {
+        asks("tea next year at 3 pm", "Tea", noDay)
+        asks("tea at the end of the month at 3 pm", "Tea", noDay)
+        asks("tea yesterday at 3 pm", "Tea", noDay)
+        asks("tea last monday at 3 pm", "Tea", noDay)
+        asks("tea two weeks from monday at 3 pm", "Tea", noDay)
+    }
+
+    @Test
+    fun afterMidnight() {
+        clear("tea tonight at 12:30", "Tea", "2026-12-25T00:30")
+        asks("tea tomorrow at 12:30 at night", "Tea", days("2026-12-25", "2026-12-26"))
+        asks("tea tomorrow evening at 12", "Tea", Question.Time(Part.EVENING))
+        asks("tea tomorrow at 3 pm in the morning", "Tea", Question.Time(Part.MORNING))
+    }
+
+    @Test
+    fun someTimesAreOverToday() {
+        asks("pills at 8 am and 8 pm", "Pills", days("2026-12-24", "2026-12-25"))
+        clear("pills today at 8 am and 8 pm", "Pills", "2026-12-24T20:00")
+        clear("pills at 10 am and 8 pm", "Pills", "2026-12-24T10:00")
+    }
 }

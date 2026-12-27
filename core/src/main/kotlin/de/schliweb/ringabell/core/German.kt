@@ -43,7 +43,17 @@ private val ORDINALS: Map<String, Int> = buildMap {
 
 internal val NUMBER = "(?:\\d{1,3}|${oneOf(NUMBERS.keys)})"
 internal val NUMBER_WORD = oneOf(NUMBERS.keys - "ein")
-internal val ORDINAL = "(?:\\d{1,2}\\.|${oneOf(ORDINALS.keys)})"
+internal val ORDINAL_WORD = oneOf(ORDINALS.keys)
+internal val ORDINAL = "(?:\\d{1,2}\\.|$ORDINAL_WORD)"
+
+/** Behind an hour: not "20 Uhr eine Tablette". */
+internal val MINUTE_WORD = oneOf(NUMBERS.keys - setOf("ein", "eine", "einer", "einem", "einen"))
+
+/** Behind an hour these may be its minutes as well as a count: "15 Uhr zwanzig Liegestütze". Smaller ones are a count. */
+internal val ROUND_WORD = oneOf(NUMBERS.filterValues { it >= 10 || it == 5 }.keys)
+
+/** "um acht dreißig" */
+internal val TENS_WORD = oneOf(NUMBERS.filterValues { it >= 10 }.keys)
 
 internal fun number(text: String): Int = text.toIntOrNull() ?: NUMBERS.getValue(text)
 internal fun isNumber(word: String) = word in NUMBERS

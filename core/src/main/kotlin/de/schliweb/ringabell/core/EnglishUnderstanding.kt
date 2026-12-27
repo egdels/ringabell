@@ -51,7 +51,7 @@ internal class EnglishUnderstanding(sentence: String, now: LocalDateTime) : Unde
 
     // "in twenty minutes", "in an hour and a half", "in two weeks' time", "three days from now"
     private fun durations() {
-        val amount = "(\\d+\\.5|$NUMBER and a half|half an?|half|(?:an? |one )?quarter(?: of)? an|three[ -]quarters? of an|an?|$NUMBER)"
+        val amount = "(\\d{1,3}\\.5|$NUMBER and a half|half an?|half|(?:an? |one )?quarter(?: of)? an|three[ -]quarters? of an|an?|$NUMBER)"
         val unit = "(minutes?|mins?|hours?|hrs?|days?|weeks?|fortnight|months?|years?)"
         val more = "(?: and (a half|a quarter)| (?:and )?($NUMBER) (?:minutes?|mins?))?"
         val about = "(?:about |around |roughly |approximately |exactly )?"
@@ -92,6 +92,13 @@ internal class EnglishUnderstanding(sentence: String, now: LocalDateTime) : Unde
     }
 
     private fun repeats() {
+        // Over, or not a day: any day to come would be wrong.
+        take("(?:on |in |during )?(?:the )?last (?:$WEEKDAY|week|month|year|night)") { dayUnclear = true }
+        take("(?:the day before )?yesterday") { dayUnclear = true }
+        take("(?:at |by |before |in )?(?:the )?(?:beginning|start|middle|end) of (?:the |this |next )?(?:week|month|year)") { dayUnclear = true }
+        take("(?:in |by )?(?:the )?(?:next|coming|following) year") { dayUnclear = true }
+        take("$NUMBER weeks? (?:from|after)(?= (?:this |next )?$WEEKDAY)") { dayUnclear = true }
+
         // Not supported: better a question than a wrong day.
         take("(?:on )?(?:the |every )?(?:$ORDINAL|last) $WEEKDAY (?:of|in) (?:the|every|each|this|next) month") { dayUnclear = true }
         if (has("(?:this|next) month") || has("(?:bi-?weekly|bi-?monthly|every $NUMBER (?:months|years)|every other (?:month|year))")) dayUnclear = true
@@ -126,7 +133,7 @@ internal class EnglishUnderstanding(sentence: String, now: LocalDateTime) : Unde
             addWeekly((0..count).map { first.plus(it.toLong()) }, 1)
         }
         val one = "${day}s?(?: ${PART}s?)?"
-        val list = "$one(?:(?:,? and |, ?| & )(?:on |every )?$one)*"
+        val list = "$one(?:(?:,? and |, ?| & )(?:on |every )?$one){0,$MOST}"
         take("(?:on )?(?:every|each) (?:(?:(other)|($ORDINAL)) )?($list)") {
             partIn(it[3])
             val every = if (it[1].isNotEmpty()) 2 else if (it[2].isNotEmpty()) ordinal(it[2]) else maxOf(weeks, 1)
@@ -232,6 +239,8 @@ internal class EnglishUnderstanding(sentence: String, now: LocalDateTime) : Unde
             listOf(begin(from, own, to, last))
         }
         collect("($time)$half ?(?:to|until|till|-|–) ?$time$oClock?$half?") { (_, from, own) -> listOf(clockTime(from, own)) }
+        // "2-4 pm"
+        collect("($time) ?[-–] ?($time)$oClock?$half") { (_, from, to, last) -> listOf(begin(from, "", to, last)) }
 
         // "half past seven", "quarter to nine", "at ten to eight"
         fun relative(groups: List<String>): List<List<Int>?> {
@@ -261,14 +270,15 @@ internal class EnglishUnderstanding(sentence: String, now: LocalDateTime) : Unde
         collect("(?:at )?([01]\\d|2[0-3])([0-5]\\d) ?(?:hours|hrs)") { listOf(listOf(it[1].toInt() * 60 + it[2].toInt())) }
 
         // "3, 5 and 7 pm", "at 9 and 15:30", "at seven thirty"
-        val clear = "(?:$time$oClock?$half|$time$oClock|\\d{1,2}[:.]\\d{2}|$hour(?= (?:in the |at night|$BLOT)))"
+        // Not a number alone before a day: "take 2 tomorrow morning".
+        val clear = "(?:$time$oClock?$half|$time$oClock|\\d{1,2}[:.]\\d{2}|$hour(?= (?:in the |at night)))"
         val any = "(?:$clear|$time)"
         val and = "(?:,? and |, ?| & )(?:at )?"
         val item = Regex("$START($time)$oClock?$half?$oClock?$END")
         fun items(text: String) = item.findAll(text).map { clockTime(it.groupValues[1], it.groupValues[2]) }.toList()
         val notATime = "(?! ?(?:days?|weeks?|hours?|minutes?|percent|%|dollars?|euros?|pounds?|degrees|people)$END)"
-        collect("at (?:exactly |about |around |approximately |roughly )?($any(?:$and$any)*)$notATime") { items(it[1]) }
-        collect("$lead((?:$any$and)*$clear)") { items(it[1]) }
+        collect("at (?:exactly |about |around |approximately |roughly )?($any(?:$and$any){0,$MOST})$notATime") { items(it[1]) }
+        collect("$lead((?:$any$and){0,$MOST}$clear)") { items(it[1]) }
 
         // What is left of "quarter past" makes the hour behind it wrong.
         if (has("(?:half|quarter) (?:past|passed|to)")) timeUnclear = true
@@ -314,5 +324,10 @@ internal class EnglishUnderstanding(sentence: String, now: LocalDateTime) : Unde
 
     private fun partsOfDay() {
         take("(?:early |late )?(?:in the |at |during the |(?<=$BLOT ?))(?:early |late )?($PART)") { parts += part(it[1]) }
+    }
+
+    private companion object {
+        /** In one list; more of them are not said, and too many are too much for the patterns. */
+        const val MOST = 20
     }
 }
