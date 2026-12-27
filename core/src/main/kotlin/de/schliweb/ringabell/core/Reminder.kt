@@ -79,7 +79,7 @@ data class Reminder(
 
     /**
      * The pieces of the [recording] that say the [title], in seconds, with a little air around them.
-     * Null if nobody knows: then the whole recording says it.
+     * Null if nobody knows, or if it would not sound like speech: then the whole recording says it.
      */
     fun titleSaid(): List<ClosedFloatingPointRange<Double>>? {
         val times = heard?.split(' ')?.map { word ->
@@ -101,7 +101,9 @@ data class Reminder(
             if (last != null && piece.start <= last.endInclusive + 0.3) pieces[pieces.size - 1] = last.start..maxOf(last.endInclusive, piece.endInclusive)
             else pieces += piece
         }
-        return pieces
+        // Two pieces put together sound like a tape that was cut, and a single short word like a cough:
+        // then the whole sentence says it better.
+        return pieces.singleOrNull()?.takeIf { it.endInclusive - it.start >= SHORTEST }?.let(::listOf)
     }
 
     /** When to ring next; null if it is done or not planned yet. */
@@ -143,6 +145,9 @@ data class Reminder(
         /** Air before a word, and how long its last syllable may go on after it was told. */
         private const val BEFORE = 0.06
         private const val AFTER = 0.45
+
+        /** In seconds: what is shorter is not said alone. */
+        private const val SHORTEST = 0.8
 
         /** From one ringing to the next while nobody answers. */
         val AGAIN: Duration = Duration.ofMinutes(5)

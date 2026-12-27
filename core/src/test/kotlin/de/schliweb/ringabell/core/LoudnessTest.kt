@@ -131,10 +131,11 @@ class LoudnessTest {
         val dentist = heard("Erinnere mich morgen um 15 Uhr an den Zahnarzt", times)
         assertEquals("Zahnarzt", dentist.title)
         assertEquals(listOf(3.34..4.45), pieces(dentist))
-        // In two pieces around the time.
+        // In two pieces around the time, or one short word: the whole sentence says it better.
         val call = heard("Oma morgen um 15 Uhr anrufen", "0.10-0.40 0.80-1.20 1.30-1.40 1.50-1.90 2.00-2.20 2.60-3.20")
         assertEquals("Oma anrufen", call.title)
-        assertEquals(listOf(0.04..0.8, 2.54..3.65), pieces(call))
+        assertNull(call.titleSaid())
+        assertNull(heard("Morgen um 15 Uhr Tee", "0.1-0.5 0.6-0.7 0.8-1.2 1.3-1.5 1.6-1.75").titleSaid())
         // Words that follow each other are one piece.
         val bin = heard("Morgen um 15 Uhr den Müll rausbringen", "0.1-0.5 0.6-0.7 0.8-1.2 1.3-1.5 1.6-1.7 1.8-2.1 2.2-2.9")
         assertEquals(listOf(1.74..3.35), pieces(bin))
@@ -179,9 +180,15 @@ class LoudnessTest {
             val bell = bellStrokes(44_100)
             WavFile(file, rate).use { it.add(tone(0.1f, 6.0)) }
             val rings = ringing(44_100, file, listOf(1.0..2.0, 4.0..4.5))
-            assertEquals(1.0 + 0.125 + 0.5 + 0.7, (rings.size - bell.size) / 44_100.0, 0.25)
+            assertEquals(1.0 + 0.125 + 0.5 + 0.7, (rings.size - bell.size) / 44_100.0, 0.55)
+            // The cut is where it is quiet: a word between two pauses comes whole, though the times are a little off.
+            WavFile(file, rate).use { it.add(tone(0.1f, 1.0) + FloatArray(rate / 10) + tone(0.1f, 1.0) + FloatArray(rate / 10) + tone(0.1f, 1.0)) }
+            val word = ringing(44_100, file, listOf(1.02..2.2))
+            val said = word.copyOfRange(bell.size, word.size - 44_100 * 7 / 10)
+            assertEquals(1.1, said.size / 44_100.0, 0.06)
+            assertTrue(abs(said[said.size / 2].toInt()) + abs(said[said.size / 2 + 11].toInt()) > 1000)
             // Pieces outside the recording: all of it.
-            assertEquals(6.7, (ringing(44_100, file, listOf(9.0..10.0)).size - bell.size) / 44_100.0, 0.25)
+            assertEquals(3.2 + 0.7, (ringing(44_100, file, listOf(9.0..10.0)).size - bell.size) / 44_100.0, 0.25)
         } finally {
             file.delete()
         }

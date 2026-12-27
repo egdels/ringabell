@@ -44,14 +44,35 @@ fun ringing(rate: Int, recording: java.io.File?, pieces: List<ClosedFloatingPoin
     return bell + said + ShortArray(rate * 7 / 10)
 }
 
+/** The middle of the quietest fiftieth of a second of [voice] between [from] and [until], in seconds. */
+private fun quietest(voice: ShortArray, rate: Int, from: Double, until: Double): Int {
+    val window = rate / 50
+    val first = (from * rate).toInt().coerceIn(0, voice.size)
+    val last = ((until * rate).toInt() - window).coerceIn(first, maxOf(voice.size - window, first))
+    if (window == 0 || first + window > voice.size) return first
+    var sum = 0.0
+    for (i in first until first + window) sum += voice[i].toDouble() * voice[i]
+    var best = first
+    var least = sum
+    for (at in first + 1..last) {
+        sum += voice[at + window - 1].toDouble() * voice[at + window - 1] - voice[at - 1].toDouble() * voice[at - 1]
+        if (sum < least) {
+            least = sum
+            best = at
+        }
+    }
+    return best + window / 2
+}
+
 /** Only [pieces] of [voice], in seconds, one after the other; each fades in and out, so that nothing clicks. */
 private fun cut(voice: ShortArray, rate: Int, pieces: List<ClosedFloatingPointRange<Double>>): ShortArray {
     val fade = rate / 50
     val gap = ShortArray(rate / 8)
     var out = ShortArray(0)
     for (piece in pieces) {
-        val first = (piece.start * rate).toInt().coerceIn(0, voice.size)
-        val last = (piece.endInclusive * rate).toInt().coerceIn(first, voice.size)
+        // Where it is quietest near the time that is known: between two words, not inside one.
+        val first = quietest(voice, rate, piece.start - 0.12, piece.start + 0.06)
+        val last = quietest(voice, rate, piece.endInclusive - 0.10, piece.endInclusive + 0.15).coerceAtLeast(first)
         val part = ShortArray(last - first) {
             val edge = minOf(it, last - first - 1 - it, fade) / fade.toDouble()
             (voice[first + it] * edge).toInt().toShort()
