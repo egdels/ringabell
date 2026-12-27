@@ -26,6 +26,7 @@ internal class EnglishUnderstanding(sentence: String, now: LocalDateTime) : Unde
             "(?:a )?(?:new )?reminder|(?:don't|do not) (?:let me )?forget|please|to|that|about|of|and|on|at|for|the|an?)(?=[ ,.:]|$)",
         RegexOption.IGNORE_CASE,
     )
+    override val article = Regex("^(?:the|an?)(?= )", RegexOption.IGNORE_CASE)
     override val trailing = Regex("(?:^| )(?:and|at|by|for|the|please)$", RegexOption.IGNORE_CASE)
 
     override val night = 3 to 6

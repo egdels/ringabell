@@ -13,6 +13,7 @@ internal class GermanUnderstanding(sentence: String, now: LocalDateTime) : Under
         "^(?:(?:bitte )?erinner[en]? mich|(?:neue )?erinnerung|bitte|daran|dass|an|am|um|und|den|die|das|der|dem)(?=[ ,.:]|$)",
         RegexOption.IGNORE_CASE,
     )
+    override val article = Regex("^(?:an|den|die|das|der|dem)(?=[ -])", RegexOption.IGNORE_CASE)
     override val trailing = Regex("(?:^| )(?:und|am|um|bitte|immer)$", RegexOption.IGNORE_CASE)
 
     override fun read() {

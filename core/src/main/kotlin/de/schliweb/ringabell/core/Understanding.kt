@@ -68,6 +68,9 @@ internal abstract class Understanding(sentence: String, protected val now: Local
 
     /** Words around the title that do not belong to it. */
     protected abstract val leading: Regex
+    
+    /** At the very beginning of a sentence these are not left over from anything. */
+    protected abstract val article: Regex
     protected abstract val trailing: Regex
 
     /** At night, hours up to the first are early, from the second on late, and others are neither. */
@@ -262,8 +265,11 @@ internal abstract class Understanding(sentence: String, protected val now: Local
     private fun title(without: IntRange = IntRange.EMPTY): String {
         val kept = original.indices.joinToString("") { if (rest[it] == BLOT || it in without) " " else original[it].toString() }
         var text = kept.replace(Regex("\\s+"), " ").replace(Regex(" (?=[,.!?])"), "")
+        // "Die Ärzte hören", "An- und Verkauf": said first, it belongs to what is to be done.
+        val own = article.find(original)?.let { rest.startsWith(it.value.lowercase()) } == true
         while (true) {
-            val shorter = text.trim(' ', ',', '.', '!', '?', ':', ';', '-').replace(leading, "").replace(trailing, "")
+            val trimmed = text.trim(' ', ',', '.', '!', '?', ':', ';', '-')
+            val shorter = (if (own) trimmed else trimmed.replace(leading, "")).replace(trailing, "")
             if (shorter == text) break
             text = shorter
         }

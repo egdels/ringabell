@@ -332,4 +332,14 @@ class UnderstandingTest {
             }
         }
     }
+
+    @Test
+    fun theFirstWordBelongsToTheTitle() {
+        clear("Die Ärzte hören morgen um 15 Uhr", "Die Ärzte hören", "2026-12-25T15:00")
+        clear("An- und Verkauf morgen um 15 Uhr", "An- und Verkauf", "2026-12-25T15:00")
+        clear("An und Verkauf morgen um 15 Uhr", "An und Verkauf", "2026-12-25T15:00")
+        // Left over from what was understood, or from asking to be reminded.
+        clear("Morgen um 15 Uhr den Müll rausbringen", "Müll rausbringen", "2026-12-25T15:00")
+        clear("Erinnere mich morgen um 15 Uhr an den Zahnarzt", "Zahnarzt", "2026-12-25T15:00")
+    }
 }

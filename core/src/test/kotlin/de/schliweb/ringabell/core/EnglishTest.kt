@@ -244,4 +244,11 @@ class EnglishTest {
         clear("pills today at 8 am and 8 pm", "Pills", "2026-12-24T20:00")
         clear("pills at 10 am and 8 pm", "Pills", "2026-12-24T10:00")
     }
+
+    @Test
+    fun theFirstWordBelongsToTheTitle() {
+        clear("The Who on the radio tomorrow at 3 pm", "The Who on the radio", "2026-12-25T15:00")
+        clear("Tomorrow at 3 pm the dentist", "Dentist", "2026-12-25T15:00")
+        clear("Remind me about the dentist tomorrow at 3 pm", "Dentist", "2026-12-25T15:00")
+    }
 }
