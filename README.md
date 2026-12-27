@@ -22,8 +22,7 @@ understands English and German. GPL-3.0-or-later.
 The speech recognition is [tinyasr](https://github.com/dkaraush/tinyasr) with its models for English and
 German. English has only been tried with computer voices so far.
 
-**Please note:** This is an early version; the downloads under "Releases" are pre-releases for trying
-it out. It was written with the
+**Please note:** This is an early version. It was written with the
 help of an AI (Claude), and nobody but the author and the AI has reviewed the code. It has been
 tried on two Android phones, on Android 10 and 17 in the emulator, and on one Mac with Apple
 silicon; on Linux only on ARM, in a container without sound. A computer rings only while it is
