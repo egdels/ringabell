@@ -17,10 +17,13 @@ Only the Android app is signed, with the same key as the maintainer's other apps
 `app/certificate.sha256`. On GitHub the key is only in the environment `release`, which asks before every
 use and accepts only `main` and tags `v*`. A second copy is kept offline, in another place.
 
-**A release.** Raise `appVersion` in `gradle.properties`, push to `main`, wait for the build, then push a
-tag such as `v1.2.3`, or `v1.2.3-rc1` for a pre-release, and approve the job "sign". Never put another
-file under the same version. The version code comes from `appVersion`: to release after a pre-release that
-people have installed, that is enough, as Android also accepts the same number again.
+**A release.** Set `appVersion` in `gradle.properties` to the new version, such as `1.2.3`, or `1.2.3-rc1`
+for a pre-release, push to `main`, wait for the build, then push the tag of exactly that name with a `v`
+before it, and approve the job "sign". Every version, also every pre-release, has its own `appVersion`: the
+files are named after it, and Android's version code is computed from it and grows from one candidate to the
+next and to the release. Never put another file under the same version. (`v0.0.1-rc1` and `v0.0.1-rc2`
+were made before this rule: both hold a `RingABell-0.0.1.apk` with version code 1, and they are not the
+same file.)
 
 **The key is lost.** There can be no more updates: a new key needs a new installation, which deletes the
 reminders on the phone unless they are in a shared folder. Say so in the release and here.

@@ -24,11 +24,11 @@ jobs:
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main ||
             { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
       - if: github.ref_type == 'tag'
-        name: The tag has to fit the version in gradle.properties
+        name: The tag has to be the version in gradle.properties
+        # All of it, also "-rc1": the files are named after it, and no two releases may have files of the same name.
         run: |
           version=$(sed -n 's/^appVersion=//p' gradle.properties)
-          tag=${GITHUB_REF_NAME#v}
-          test "${tag%%-*}" = "$version" || { echo "::error::$GITHUB_REF_NAME is not $version"; exit 1; }
+          test "$GITHUB_REF_NAME" = "v$version" || { echo "::error::$GITHUB_REF_NAME is not v$version"; exit 1; }
   desktop:
     needs: version
     strategy:
@@ -127,7 +127,11 @@ jobs:
           tools=$ANDROID_HOME/build-tools
           signer=$tools/$(ls "$tools" | grep -E '^[0-9.]+$' | sort -V | tail -1)/apksigner
           test -x "$signer"
+          # The key signs other apps too: nothing but this one app gets its signature.
+          test "$(ls apk/*.apk | wc -l)" -eq 1 || { echo "::error::not exactly one package"; exit 1; }
           for apk in apk/*.apk; do
+            package=$("${signer%/*}/aapt2" dump packagename "$apk")
+            test "$package" = de.schliweb.ringabell || { echo "::error::$apk is $package"; exit 1; }
             "$signer" sign --ks "$key" --ks-key-alias "$SIGNING_KEY_ALIAS" \
               --ks-pass env:SIGNING_STORE_PASSWORD --key-pass env:SIGNING_KEY_PASSWORD "$apk"
             "$signer" verify --print-certs "$apk" > certificate

@@ -11,7 +11,15 @@ plugins {
 }
 
 val appVersion = providers.gradleProperty("appVersion").get()
-val versionParts = appVersion.split('.').map { it.toInt() } + listOf(0, 0, 0)
+
+// "1.2.3" or, before it, "1.2.3-rc4". Every one has a number of its own that only grows, or a phone
+// would not take the next one: 1020304 for the fourth candidate, 1020399 for the release itself.
+val versionNumber = Regex("(\\d+)\\.(\\d{1,2})\\.(\\d{1,2})(?:-rc(\\d{1,2}))?").matchEntire(appVersion)?.destructured
+    ?.let { (major, minor, patch, candidate) ->
+        val stage = if (candidate.isEmpty()) 99 else candidate.toInt()
+        require(stage in 1..99 && (candidate.isEmpty() || stage < 99)) { "candidates are rc1 to rc98" }
+        major.toInt() * 1_000_000 + minor.toInt() * 10_000 + patch.toInt() * 100 + stage
+    } ?: throw GradleException("appVersion is $appVersion, but has to be like 1.2.3 or 1.2.3-rc4")
 val shippedAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
 val tinyasr = rootDir.resolve("external/tinyasr")
 val tinyasrLibs = layout.buildDirectory.dir("tinyasr")
@@ -24,7 +32,7 @@ android {
         applicationId = "de.schliweb.ringabell"
         minSdk = 29
         targetSdk = 37
-        versionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
+        versionCode = versionNumber
         versionName = appVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += shippedAbis }
