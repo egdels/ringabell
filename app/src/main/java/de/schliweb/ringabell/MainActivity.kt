@@ -113,12 +113,15 @@ private fun ListenScreen(model: ListenViewModel = viewModel()) {
     LaunchedEffect(model.latest, latest >= 0) {
         if (latest < 0) return@LaunchedEffect
         open = model.latest
-        list.scrollToItem(obstacles.size + (if (sync.failed) 1 else 0) + (if (sync.broken != null) 1 else 0) + latest)
+        val notices = listOf(context.store.unreadable, sync.failed, sync.broken != null, sync.newer != null).count { it }
+        list.scrollToItem(obstacles.size + notices + latest)
     }
     // The list holds on to what it shows, so what starts to ring, or a warning, would stay hidden above it.
     val waiting = reminders.count { it.waiting }
     LaunchedEffect(waiting) { if (waiting > 0) list.scrollToItem(0) }
-    LaunchedEffect(sync.failed, sync.broken) { if (sync.failed || sync.broken != null) list.scrollToItem(0) }
+    LaunchedEffect(sync.failed, sync.broken, sync.newer) {
+        if (sync.failed || sync.broken != null || sync.newer != null) list.scrollToItem(0)
+    }
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
     var devices by rememberSaveable { mutableStateOf(false) }
     var languages by rememberSaveable { mutableStateOf(false) }
@@ -166,6 +169,9 @@ private fun ListenScreen(model: ListenViewModel = viewModel()) {
                         }
                     }
                 }
+                if (context.store.unreadable) {
+                    item { Notice(stringResource(R.string.unreadable)) }
+                }
                 if (sync.failed) {
                     item {
                         Notice(stringResource(R.string.sync_failed)) {
@@ -175,6 +181,9 @@ private fun ListenScreen(model: ListenViewModel = viewModel()) {
                 }
                 sync.broken?.let { file ->
                     item { Notice(stringResource(R.string.sync_broken, file)) }
+                }
+                sync.newer?.let { file ->
+                    item { Notice(stringResource(R.string.sync_newer, file)) }
                 }
                 itemsIndexed(lines, key = { _, line -> line.key }) { index, line ->
                     // One area for each section, though the list builds every line alone.

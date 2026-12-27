@@ -27,11 +27,13 @@ class Pause(private val said: LocalDateTime, private val language: Language) {
         }
     }
 
-    fun over(millis: Long): Boolean = millis - changed >= patience
+    /** Also if the text never stands still, as with a radio in the room. */
+    fun over(millis: Long): Boolean = millis - changed >= patience || millis >= LONGEST
 
     private companion object {
         const val ALL_SAID = 4_000L
         const val SOMETHING_MISSING = 10_000L
         const val NOTHING_HEARD = 30_000L
+        const val LONGEST = 120_000L
     }
 }

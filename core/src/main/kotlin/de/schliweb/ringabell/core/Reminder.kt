@@ -84,11 +84,19 @@ data class Reminder(
 
     fun rang(now: Instant) = copy(waiting = true, again = now + AGAIN)
 
-    fun putOff(now: Instant, delay: Duration) =
-        copy(waiting = false, again = null, later = now + delay, answered = after(answered, now))
+    /**
+     * Whether an answer to the ringing for [of] still has anything to answer. Not after an answer here
+     * or on another device: a second "done" would take the next time with it.
+     */
+    private fun open(of: LocalDateTime?) = !removed && done == null && due == of
 
-    /** Done for this time; what passed meanwhile is done with it. */
-    fun finished(now: Instant, zone: ZoneId): Reminder {
+    /** [of]: the [due] that the one who answers has seen. */
+    fun putOff(now: Instant, delay: Duration, of: LocalDateTime?): Reminder =
+        if (!open(of)) this else copy(waiting = false, again = null, later = now + delay, answered = after(answered, now))
+
+    /** Done for this time; what passed meanwhile is done with it. [of]: the [due] that the one who answers has seen. */
+    fun finished(now: Instant, zone: ZoneId, of: LocalDateTime?): Reminder {
+        if (!open(of)) return this
         val wall = LocalDateTime.ofInstant(now, zone)
         val next = if (due == null) null else schedule?.next(maxOf(wall, due))
         return copy(
@@ -120,10 +128,13 @@ data class Notebook(val version: Int = 1, val reminders: List<Reminder> = emptyL
 
         /** @throws IllegalArgumentException if [text] is not a notebook */
         fun decode(text: String): Notebook = JSON.decodeFromString(serializer(), text).also {
-            require(it.version <= 1) { "written by a newer RingABell" }
+            if (it.version > 1) throw Newer("version ${it.version}")
         }
     }
 }
+
+/** Written by a newer RingABell: not damaged, but not for this one to read. */
+class Newer(what: String) : IllegalArgumentException("written by a newer RingABell: $what")
 
 internal open class TextSerializer<T>(name: String, private val parse: (String) -> T, private val print: (T) -> String) :
     KSerializer<T> {
@@ -132,6 +143,8 @@ internal open class TextSerializer<T>(name: String, private val parse: (String) 
     override fun deserialize(decoder: Decoder): T = decoder.decodeString().let {
         try {
             parse(it)
+        } catch (e: Newer) {
+            throw e
         } catch (e: RuntimeException) {
             throw IllegalArgumentException("not a ${descriptor.serialName}: $it", e)
         }
@@ -166,7 +179,16 @@ private fun parseSchedule(text: String): Schedule {
         )
         "monthly" -> Days.Monthly(words[1].toInt())
         "yearly" -> Days.Yearly(words[1].toInt(), words[2].toInt())
-        else -> throw IllegalArgumentException(words[0])
+        else -> throw Newer("a reminder ${words[0]}")
     }
-    return Schedule(days, times.split(',').map(LocalTime::parse))
+    // What another device wrote is read by all: nothing in it may stop them.
+    val fine = when (days) {
+        is Days.Once -> true
+        is Days.Daily -> days.every >= 1
+        is Days.Weekly -> days.every >= 1 && days.on.isNotEmpty()
+        is Days.Monthly -> days.day in 1..31
+        is Days.Yearly -> days.month in 1..12 && days.day in 1..31
+    }
+    require(fine) { "no such days" }
+    return Schedule(days, times.split(',').map(LocalTime::parse).also { require(it.isNotEmpty()) })
 }

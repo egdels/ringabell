@@ -57,6 +57,7 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
     private var stop = false
 
     init {
+        adopt()
         // A failure shows with the first try, which loads again.
         viewModelScope.launch { runCatching { Speech.prepare(app.assets, Tongue.of(app)) } }
     }
@@ -94,21 +95,41 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 Log.e("RingABell", "listening failed", e)
                 error = e.message ?: e.toString()
+            } finally {
+                // Also without a word understood, and also if the screen was left meanwhile:
+                // the recording is there to be heard.
+                if (file.length() > WavFile.HEADER) {
+                    val id = app.store.add(sentence, said, file.name, language).id
+                    understood(id, understand(sentence, said, language))
+                    latest = id
+                } else {
+                    file.delete()
+                }
+                listening = false
+                busy = false
             }
-            // Also without a word understood: the recording is there to be heard.
-            if (file.length() > WavFile.HEADER) {
-                val id = app.store.add(sentence, said, file.name, language).id
-                understood(id, understand(sentence, said, language))
-                latest = id
-            }
-            listening = false
-            busy = false
         }
     }
 
     fun stop() {
         stop = true
         listening = false
+    }
+
+    /** Recordings of a process that ended while it listened: nothing that was said is lost. */
+    private fun adopt() {
+        if (adopted.getAndSet(true)) return
+        val known = reminders.value.mapNotNull { it.recording }.toSet()
+        for (file in recordings.listFiles().orEmpty().sortedBy { it.name }) {
+            if (file.name in known || file.extension != "wav") continue
+            if (file.length() <= WavFile.HEADER) {
+                file.delete()
+                continue
+            }
+            val millis = file.nameWithoutExtension.toLongOrNull() ?: file.lastModified()
+            val said = LocalDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneId.systemDefault()).truncatedTo(ChronoUnit.SECONDS)
+            latest = app.store.add("", said, file.name, Tongue.of(app)).id
+        }
     }
 
     fun draft(reminder: Reminder): Draft = drafts[reminder.id] ?: reminder.understood()
@@ -183,7 +204,12 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
         playing = null
     }
 
-    fun finish(reminder: Reminder) = AnswerReceiver.finish(app, reminder.id)
+    fun finish(reminder: Reminder) = AnswerReceiver.finish(app, reminder.id, reminder.due)
+
+    private companion object {
+        /** Once in a process: later, a file without a reminder may be one that is just being recorded. */
+        val adopted = java.util.concurrent.atomic.AtomicBoolean()
+    }
 
     fun remove(reminder: Reminder) {
         silence()

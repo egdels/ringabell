@@ -15,6 +15,7 @@ import android.os.UserManager
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.util.Log
+import de.schliweb.ringabell.core.Newer
 import de.schliweb.ringabell.core.PATIENCE
 import de.schliweb.ringabell.core.Reminder
 import de.schliweb.ringabell.core.export
@@ -27,6 +28,7 @@ import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +40,8 @@ import kotlinx.coroutines.withContext
 /** [read] is null until the folder was read, or if that failed; [broken] is a file that stays unreadable. */
 data class SyncState(
     val folder: String?, val read: LocalTime? = null, val others: Int = 0, val failed: Boolean = false, val broken: String? = null,
+    /** A file that a newer RingABell wrote. */
+    val newer: String? = null,
 )
 
 private class SharedFile(val uri: Uri, val name: String, val changed: Long)
@@ -113,15 +117,21 @@ object FolderSync {
             try {
                 val files = list(context, folder)
                 val own = device(context)
-                val read = files.filterKeys { it != own }.values.associateWith { read(context, it.uri) }
+                val newer = mutableListOf<String>()
+                val read = files.mapValues { (_, file) -> read(context, file) { newer.add(file.name) } }
+                // This device's own file as well: after a reset, or with a copy of this device, it knows more than the device.
                 val theirs = read.values.filterNotNull()
                 val late = System.currentTimeMillis() - PATIENCE.toMillis()
-                val broken = read.keys.filter { read[it] == null && it.changed < late }.minOfOrNull { it.name }
-                if (context.store.merge(theirs.flatten())) withContext(Dispatchers.Main) { RingService.refresh(context) }
+                val broken = files.filter { (device, file) ->
+                    device != own && read[device] == null && file.name !in newer && file.changed < late
+                }.values.minOfOrNull { it.name }
+                // The job this runs in ends when the change asks for the next one: the bell is silenced all the same.
+                if (context.store.merge(theirs.flatten())) withContext(NonCancellable + Dispatchers.Main) { RingService.refresh(context) }
                 // Removed on another device: the recording here goes as well.
                 for (name in context.store.dropRecordings()) File(File(context.filesDir, "recordings"), name).delete()
                 write(context, folder, files[own]?.uri, "ringabell-$own.json")
-                current.value = SyncState(name(folder), LocalTime.now(), theirs.size, broken = broken)
+                val others = read.count { (device, reminders) -> device != own && reminders != null }
+                current.value = SyncState(name(folder), LocalTime.now(), others, broken = broken, newer = newer.minOrNull())
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.w("RingABell", "folder not reachable", e)
@@ -156,13 +166,18 @@ object FolderSync {
     }
 
     /** Null if it cannot be read, perhaps because it is just being written: the next run sees it. */
-    private fun read(context: Context, uri: Uri): List<Reminder>? = try {
-        text(context, uri)?.let(::imported)
+    private fun read(context: Context, file: SharedFile, onNewer: () -> Unit): List<Reminder>? = try {
+        text(context, file.uri)?.let(::imported)
     } catch (e: IOException) {
-        Log.w("RingABell", "not readable: $uri", e)
+        Log.w("RingABell", "not readable: ${file.name}", e)
+        null
+    } catch (e: Newer) {
+        Log.w("RingABell", "from a newer RingABell: ${file.name}")
+        onNewer()
         null
     } catch (e: IllegalArgumentException) {
-        Log.w("RingABell", "not understood: $uri", e)
+        // Without the text of the failure: it may quote a reminder.
+        Log.w("RingABell", "not understood: ${file.name}: ${e.javaClass.name}")
         null
     }
 

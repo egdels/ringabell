@@ -182,6 +182,17 @@ fun heading(text: String) = words(text, size = 6f, bold = true)
 /** Small and grey: what stands below it, or something nobody has to read. */
 fun caption(text: String) = words(text, size = -2f, colour = colours.muted)
 
+/** About [SyncState.newer]. */
+fun newer(file: String) = notice(
+    say(
+        "Die Datei $file im gemeinsamen Ordner stammt von einem neueren RingABell. Die Änderungen ihres Geräts fehlen hier, " +
+            "bis RingABell auf diesem Computer aktualisiert ist.",
+        "The file $file in the shared folder was written by a newer RingABell. The changes of its device are missing here " +
+            "until RingABell is updated on this computer.",
+    ),
+    colours.error,
+)
+
 /** About [SyncState.broken]. */
 fun broken(file: String) = notice(
     say(

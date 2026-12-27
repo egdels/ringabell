@@ -94,7 +94,7 @@ class DesktopTest {
         assertTrue(rang.await(5, java.util.concurrent.TimeUnit.SECONDS))
         assertTrue(app.book.reminders.single().waiting)
         assertNotNull(app.book.reminders.single().wake(Instant.now(), ZoneId.systemDefault()))
-        app.finish(tea.id)
+        app.finish(tea.id, app.book.reminders.single().due)
         assertNotNull(app.book.reminders.single().done)
         app.end()
         assertEquals(1, strokes)
@@ -133,6 +133,90 @@ class DesktopTest {
         }
     }
 
+    @Test
+    fun whatIsLostHereComesBackFromTheFolder() {
+        val shared = home("shared")
+        val home = home("a")
+        val settings = Settings(home.resolve("settings.properties")).apply { folder = shared }
+        val first = openBook(home) {}
+        first.add("Tee", LocalDateTime.of(2026, 12, 24, 9, 0), null, Language.GERMAN)
+        assertFalse(sync(first, settings, home).failed)
+        // The file of the reminders is damaged: the list starts empty, and somebody is told.
+        Files.writeString(home.resolve("reminders.json"), "{ half")
+        var told = false
+        val second = openBook(home, { told = true }) {}
+        assertTrue(told)
+        assertTrue(second.reminders.isEmpty())
+        // Its own file in the folder is read like any other, not overwritten with nothing.
+        assertEquals(SyncState(shared, null, 0), sync(second, settings, home).copy(read = null))
+        assertEquals(listOf("Tee"), second.reminders.map { it.sentence })
+        // Not text at all.
+        Files.write(home.resolve("reminders.json"), byteArrayOf(-1, -2, 0, 17))
+        assertTrue(openBook(home) {}.reminders.isEmpty())
+    }
+
+    @Test
+    fun aNewerFileIsNotCalledDamaged() {
+        val shared = home("shared")
+        val home = home("a")
+        val settings = Settings(home.resolve("settings.properties")).apply { folder = shared }
+        val book = openBook(home) {}
+        val file = shared.resolve("ringabell-0123456789ab.json")
+        Files.writeString(file, """{"version":2,"reminders":[]}""")
+        Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.from(Instant.now().minusSeconds(700)))
+        val state = sync(book, settings, home)
+        assertEquals(null, state.broken)
+        assertEquals(file.fileName.toString(), state.newer)
+    }
+
+    @Test
+    fun aRecordingWithoutAReminderGetsOne() {
+        val home = home("a")
+        val recordings = Files.createDirectories(home.resolve("recordings"))
+        val samples = FloatArray(1600) { 0.1f }
+        de.schliweb.ringabell.core.WavFile(recordings.resolve("1798102800000.wav").toFile(), 16_000).use { it.add(samples) }
+        Files.createFile(recordings.resolve("1798102800001.wav"))
+        val app = App(home, object : Bell() {
+            override fun start() = Unit
+            override fun stop() = Unit
+        })
+        try {
+            app.start()
+            val reminder = app.book.reminders.single()
+            assertEquals("1798102800000.wav", reminder.recording)
+            assertEquals("", reminder.sentence)
+            assertFalse(Files.exists(recordings.resolve("1798102800001.wav")))
+        } finally {
+            app.end()
+        }
+    }
+
+    @Test
+    fun aSecondClickOnDoneSkipsNothing() {
+        val app = App(home("a"), object : Bell() {
+            override fun start() = Unit
+            override fun stop() = Unit
+        })
+        try {
+            speak(Language.GERMAN)
+            app.type("Jeden Tag um 15 Uhr Tee")
+            val shown = app.book.reminders.single()
+            val first = shown.due
+            assertTrue(first != null)
+            app.finish(shown.id, first)
+            val next = app.book.reminders.single().due
+            assertTrue(next!! > first)
+            // The window still shows the old one.
+            app.finish(shown.id, first)
+            app.later(shown.id, 10, first)
+            assertEquals(next, app.book.reminders.single().due)
+            assertEquals(null, app.book.reminders.single().later)
+        } finally {
+            speak(null)
+            app.end()
+        }
+    }
+
     /** Everything somebody can do to a reminder, through real files, seen by the other device. */
     @Test
     fun everyActionReachesTheOtherDevice() {
@@ -155,10 +239,10 @@ class DesktopTest {
             "question answered" to { it.planned("Tee", on(2), now()) },
             "title corrected" to { it.corrected("Kräutertee", it.schedule!!, now(), zone) },
             "time corrected" to { it.corrected(it.title, on(3), now(), zone) },
-            "put off" to { it.putOff(now(), java.time.Duration.ofMinutes(10)) },
-            "done" to { it.finished(now(), zone) },
+            "put off" to { it.putOff(now(), java.time.Duration.ofMinutes(10), it.due) },
+            "done" to { it.finished(now(), zone, it.due) },
             "planned anew" to { it.corrected(it.title, daily, now(), zone) },
-            "done for today" to { it.finished(now(), zone) },
+            "done for today" to { it.finished(now(), zone, it.due) },
             "removed" to { it.removed(now()) },
         )
         val a = Device("a")
@@ -190,6 +274,7 @@ class DesktopTest {
         assertEquals(0, Volume.mac("output volume:44, input volume:73, alert volume:100, output muted:true"))
         assertEquals(null, Volume.mac("output volume:missing value, input volume:73, alert volume:100, output muted:missing value"))
         assertEquals(40, Volume.linux("Volume: 0.40"))
+        assertEquals(40, Volume.linux("Volume: 0,40"))
         assertEquals(0, Volume.linux("Volume: 0.40 [MUTED]"))
         assertEquals(null, Volume.linux(""))
     }

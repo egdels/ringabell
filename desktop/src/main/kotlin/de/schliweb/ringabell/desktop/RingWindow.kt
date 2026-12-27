@@ -17,6 +17,8 @@ class RingWindow(private val app: App) : JFrame(say("RingABell klingelt", "RingA
 
     init {
         isAlwaysOnTop = true
+        // A question that is open in the other window must not keep anybody from answering the bell.
+        modalExclusionType = java.awt.Dialog.ModalExclusionType.APPLICATION_EXCLUDE
         // A key somebody is just pressing must not answer it.
         isAutoRequestFocus = false
         defaultCloseOperation = HIDE_ON_CLOSE
@@ -53,9 +55,9 @@ class RingWindow(private val app: App) : JFrame(say("RingABell klingelt", "RingA
             one.add(Box.createVerticalStrut(8))
             one.add(
                 row(
-                    button(say("Erledigt", "Done"), main = true) { app.finish(reminder.id) },
-                    button(say("10 Minuten", "10 minutes")) { app.later(reminder.id, 10) },
-                    button(say("1 Stunde", "1 hour")) { app.later(reminder.id, 60) },
+                    button(say("Erledigt", "Done"), main = true) { app.finish(reminder.id, reminder.due) },
+                    button(say("10 Minuten", "10 minutes")) { app.later(reminder.id, 10, reminder.due) },
+                    button(say("1 Stunde", "1 hour")) { app.later(reminder.id, 60, reminder.due) },
                 ),
             )
             all.add(one)

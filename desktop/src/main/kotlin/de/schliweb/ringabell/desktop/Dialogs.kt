@@ -143,6 +143,7 @@ internal fun deviceSheet(owner: JFrame, app: App): Sheet {
         sync.read != null -> sheet.part(caption(sync.read.format(formats.time).let { say("Zuletzt gelesen: $it Uhr · andere Geräte: ${sync.others}", "Last read: $it · other devices: ${sync.others}") }))
     }
     sync.broken?.let { sheet.part(broken(it)) }
+    sync.newer?.let { sheet.part(newer(it)) }
     val buttons = listOfNotNull(
         button(say("Schließen", "Close")) { sheet.dispose() },
         button(say("Nicht mehr abgleichen", "Stop synchronising")) {

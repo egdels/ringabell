@@ -12,6 +12,7 @@ import de.schliweb.ringabell.core.Notebook
 import de.schliweb.ringabell.core.Reminder
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -26,6 +27,9 @@ import kotlinx.coroutines.flow.StateFlow
 class ReminderStore(context: Context, private val onChange: () -> Unit) {
     private val folder = context.createDeviceProtectedStorageContext().filesDir
     private val file = AtomicFile(File(folder, "reminders.json"))
+    /** What was there could not be read and is kept aside: the list starts empty, and somebody has to be told. */
+    var unreadable = false
+        private set
     private val state = MutableStateFlow(read())
     val reminders: StateFlow<List<Reminder>> = state
     private val book = Book(state.value, ::write) {
@@ -38,10 +42,22 @@ class ReminderStore(context: Context, private val onChange: () -> Unit) {
     } catch (_: FileNotFoundException) {
         emptyList()
     } catch (e: IllegalArgumentException) {
-        // Never overwrite what cannot be read.
-        Log.e("RingABell", "reminders.json cannot be read, kept aside", e)
-        file.baseFile.copyTo(File(folder, "reminders-${System.currentTimeMillis()}.broken"))
-        emptyList()
+        aside(e)
+    } catch (e: IOException) {
+        aside(e)
+    }
+
+    /** Never overwrite what cannot be read. */
+    private fun aside(e: Exception): List<Reminder> {
+        // Without the text of the failure: it may quote a reminder.
+        Log.e("RingABell", "reminders.json cannot be read, kept aside: ${e.javaClass.name}")
+        unreadable = true
+        try {
+            file.baseFile.copyTo(File(folder, "reminders-${System.currentTimeMillis()}.broken"))
+        } catch (e: IOException) {
+            Log.e("RingABell", "and cannot be copied", e)
+        }
+        return emptyList()
     }
 
     private fun write(notebook: Notebook) {

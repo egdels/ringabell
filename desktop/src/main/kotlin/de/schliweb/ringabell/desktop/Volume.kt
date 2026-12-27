@@ -27,7 +27,8 @@ object Volume {
     /** "Volume: 0.44 [MUTED]" */
     internal fun linux(answer: String): Int? =
         if ("[MUTED]" in answer) 0
-        else Regex("Volume: ([\\d.]+)").find(answer)?.groupValues?.get(1)?.toDoubleOrNull()?.let { (it * 100).toInt() }
+        // "0,44" where the comma is the decimal sign.
+        else Regex("Volume: ([\\d.,]+)").find(answer)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()?.let { (it * 100).toInt() }
 
     private fun ask(vararg question: String): String = try {
         val process = ProcessBuilder(*question).redirectError(ProcessBuilder.Redirect.DISCARD).start()

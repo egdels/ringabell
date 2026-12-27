@@ -147,11 +147,15 @@ class MainWindow(private val app: App, private val onLanguage: (Language?) -> Un
         val now = LocalDateTime.now()
         val agenda = agenda(app.book.reminders, now, ZoneId.systemDefault())
         val asks = agenda.getValue(Section.ASKS).associate { it.reminder.id to app.draft(it.reminder) }
-        val new = listOf(agenda, asks, now.toLocalDate(), open, showDone, playing, app.sync.failed, app.sync.broken, app.quiet)
+        val new = listOf(agenda, asks, now.toLocalDate(), open, showDone, playing, app.sync.failed, app.sync.broken, app.sync.newer, app.unreadable, app.quiet)
         if (new == shown) return
         val jump = shown == null || (shown as List<*>)[3] != open
         shown = new
         list.removeAll()
+        if (app.unreadable) {
+            list.add(Box.createVerticalStrut(8))
+            list.add(notice(say("Die auf diesem Computer gespeicherten Erinnerungen ließen sich nicht lesen. Sie sind beiseitegelegt, und die Liste beginnt leer. Mit einem gemeinsamen Ordner kommt zurück, was die anderen Geräte wissen.", "The reminders saved on this computer could not be read. They are kept aside, and the list starts empty. With a shared folder, what the other devices know comes back."), colours.error))
+        }
         if (app.sync.failed) {
             list.add(Box.createVerticalStrut(8))
             list.add(notice(say("Der gemeinsame Ordner ist nicht erreichbar. Die Erinnerungen klingeln weiter, werden aber nicht abgeglichen.", "The shared folder cannot be reached. The reminders go on ringing, but are not synchronised."), colours.error))
@@ -159,6 +163,10 @@ class MainWindow(private val app: App, private val onLanguage: (Language?) -> Un
         app.sync.broken?.let {
             list.add(Box.createVerticalStrut(8))
             list.add(broken(it))
+        }
+        app.sync.newer?.let {
+            list.add(Box.createVerticalStrut(8))
+            list.add(newer(it))
         }
         app.quiet?.let {
             list.add(Box.createVerticalStrut(8))
@@ -271,10 +279,10 @@ class MainWindow(private val app: App, private val onLanguage: (Language?) -> Un
         if (reminder.sentence.isNotBlank() && section != Section.DONE) view.add(caption(say("Verstanden aus: ", "Understood from: ") + reminder.sentence))
         val buttons = mutableListOf<JButton>()
         if (reminder.schedule != null && section != Section.DONE) {
-            buttons += button(say("Erledigt", "Done"), main = section == Section.NOW) { app.finish(reminder.id) }
+            buttons += button(say("Erledigt", "Done"), main = section == Section.NOW) { app.finish(reminder.id, reminder.due) }
             if (section == Section.NOW) {
-                buttons += button(say("10 Minuten", "10 minutes")) { app.later(reminder.id, 10) }
-                buttons += button(say("1 Stunde", "1 hour")) { app.later(reminder.id, 60) }
+                buttons += button(say("10 Minuten", "10 minutes")) { app.later(reminder.id, 10, reminder.due) }
+                buttons += button(say("1 Stunde", "1 hour")) { app.later(reminder.id, 60, reminder.due) }
             }
             buttons += button(say("Korrigieren", "Correct")) { correct(this, app, reminder) }
         }

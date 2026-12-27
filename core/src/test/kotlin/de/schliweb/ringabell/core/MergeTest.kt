@@ -41,7 +41,7 @@ class MergeTest {
     @Test
     fun doneSilencesTheOtherDevice() {
         val ringing = tea().rang(minute(360))
-        val done = tea().rang(minute(360)).finished(minute(361), zone)
+        val done = tea().rang(minute(360)).done(minute(361), zone)
         val merged = ringing.with(done)
         assertFalse(merged.waiting)
         assertNotNull(merged.done)
@@ -51,7 +51,7 @@ class MergeTest {
 
     @Test
     fun ringingIsNoAnswer() {
-        val done = tea().finished(minute(361), zone)
+        val done = tea().done(minute(361), zone)
         assertEquals(done, done.with(tea().rang(minute(500))))
         // And what the other device does not know yet does not stop the ringing here.
         val ringing = tea().rang(minute(360))
@@ -60,8 +60,8 @@ class MergeTest {
 
     @Test
     fun doneBeatsLaterWhateverCameFirst() {
-        val done = tea(daily).finished(minute(361), zone)
-        val later = tea(daily).putOff(minute(370), Duration.ofHours(1))
+        val done = tea(daily).done(minute(361), zone)
+        val later = tea(daily).put(minute(370), Duration.ofHours(1))
         assertEquals(LocalDateTime.of(2026, 12, 25, 15, 0), later.with(done).due)
         assertNull(later.with(done).later)
         assertEquals(done, done.with(later))
@@ -69,7 +69,7 @@ class MergeTest {
 
     @Test
     fun laterSilencesAndRingsOnBoth() {
-        val later = tea().rang(minute(360)).putOff(minute(361), Duration.ofMinutes(10))
+        val later = tea().rang(minute(360)).put(minute(361), Duration.ofMinutes(10))
         val merged = tea().rang(minute(360)).with(later)
         assertFalse(merged.waiting)
         assertEquals(minute(371), merged.wake(minute(362), zone))
@@ -99,7 +99,7 @@ class MergeTest {
 
     @Test
     fun correctedTitleDoesNotUndoDone() {
-        val done = tea().finished(minute(361), zone)
+        val done = tea().done(minute(361), zone)
         val renamed = tea().corrected("Kräutertee", once, minute(400), zone)
         for (merged in listOf(done.with(renamed), renamed.with(done))) {
             assertEquals("Kräutertee", merged.title)
@@ -183,8 +183,8 @@ class MergeTest {
                             5 -> it.corrected("anders $step", it.schedule ?: daily, now, zone)
                             6 -> it.corrected(it.title, listOf(once, daily).random(random), now, zone)
                             0 -> it.rang(now)
-                            1 -> it.finished(now, zone)
-                            2 -> it.putOff(now, Duration.ofMinutes(10))
+                            1 -> it.done(now, zone)
+                            2 -> it.put(now, Duration.ofMinutes(10))
                             3 -> it.planned("neu $step", daily, now)
                             else -> it.removed(now)
                         }

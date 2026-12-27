@@ -21,6 +21,18 @@ object Autostart {
 
     val possible get() = program != null
 
+    private fun text(program: String) = if (MAC) agent(program) else entry(program)
+
+    /** The program was moved or renamed since: the login would start nothing. */
+    fun repair() {
+        val program = program ?: return
+        try {
+            if (Files.exists(file) && Files.readString(file) != text(program)) Files.writeString(file, text(program))
+        } catch (e: java.io.IOException) {
+            System.err.println("autostart cannot be repaired: $e")
+        }
+    }
+
     var on: Boolean
         get() = Files.exists(file)
         set(value) {
@@ -29,7 +41,7 @@ object Autostart {
                 return
             }
             Files.createDirectories(file.parent)
-            Files.writeString(file, if (MAC) agent(program!!) else entry(program!!))
+            Files.writeString(file, text(program!!))
         }
 
     internal fun agent(program: String) = """

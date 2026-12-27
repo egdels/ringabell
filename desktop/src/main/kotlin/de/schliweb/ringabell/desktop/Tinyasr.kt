@@ -22,7 +22,9 @@ import java.nio.file.Path
 /** Speech to text on this computer, in one [language]. Not thread-safe: one thread uses it. */
 class Tinyasr(program: Path, val language: Language) : AutoCloseable {
     private val symbols = SymbolLookup.libraryLookup(
-        listOf("libtinyasr.dylib", "libtinyasr.so").map(program::resolve).first(Files::exists), Arena.global(),
+        listOf("libtinyasr.dylib", "libtinyasr.so").map(program::resolve).firstOrNull(Files::exists)
+            ?: throw IllegalStateException(say("Die Spracherkennung fehlt in $program.", "The speech recognition is missing in $program.")),
+        Arena.global(),
     )
     private val new = function("session_new", ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, ADDRESS, JAVA_LONG)
     private val context = function("session_set_context", null, ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_FLOAT)

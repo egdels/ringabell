@@ -9,12 +9,16 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import de.schliweb.ringabell.core.Reminder
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
 
 /** One alarm of the system for the reminder that rings next. */
 object Alarms {
+    /** One at a time: two changes at once must not leave the alarm of the earlier one. */
+    @Synchronized
     fun set(context: Context) {
         val manager = context.getSystemService(AlarmManager::class.java)
         val ring = PendingIntent.getBroadcast(
@@ -60,27 +64,31 @@ class AnswerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getIntExtra(ID, -1)
         val minutes = intent.getIntExtra(MINUTES, 0)
-        if (minutes > 0) later(context, id, minutes) else finish(context, id)
+        val due = intent.getStringExtra(DUE)?.let(LocalDateTime::parse)
+        if (minutes > 0) later(context, id, minutes, due) else finish(context, id, due)
     }
 
     companion object {
         private const val ID = "id"
         private const val MINUTES = "minutes"
+        private const val DUE = "due"
 
-        fun finish(context: Context, id: Int) {
-            context.store.update(id) { it.finished(Instant.now(), ZoneId.systemDefault()) }
+        /** [due]: what the one who answers has seen. A second tap, or one after another device answered, changes nothing. */
+        fun finish(context: Context, id: Int, due: LocalDateTime?) {
+            context.store.update(id) { it.finished(Instant.now(), ZoneId.systemDefault(), due) }
             RingService.answered(context)
         }
 
-        fun later(context: Context, id: Int, minutes: Int) {
-            context.store.update(id) { it.putOff(Instant.now(), Duration.ofMinutes(minutes.toLong())) }
+        fun later(context: Context, id: Int, minutes: Int, due: LocalDateTime?) {
+            context.store.update(id) { it.putOff(Instant.now(), Duration.ofMinutes(minutes.toLong()), due) }
             RingService.answered(context)
         }
 
         /** [minutes] 0: done. */
-        fun intent(context: Context, id: Int, minutes: Int): PendingIntent = PendingIntent.getBroadcast(
-            context, id * 100 + minutes,
-            Intent(context, AnswerReceiver::class.java).putExtra(ID, id).putExtra(MINUTES, minutes),
+        fun intent(context: Context, reminder: Reminder, minutes: Int): PendingIntent = PendingIntent.getBroadcast(
+            context, reminder.id * 100 + minutes,
+            Intent(context, AnswerReceiver::class.java).putExtra(ID, reminder.id).putExtra(MINUTES, minutes)
+                .putExtra(DUE, reminder.due?.toString()),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }

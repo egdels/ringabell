@@ -43,4 +43,13 @@ class PauseTest {
         assertFalse(pause.over(29_900))
         assertTrue(pause.over(30_000))
     }
+
+    @Test
+    fun doesNotListenForeverToARadio() {
+        for (second in 1..119L) {
+            pause.heard("Wort ".repeat(second.toInt()), second * 1000)
+            assertFalse(pause.over(second * 1000))
+        }
+        assertTrue(pause.over(120_000))
+    }
 }

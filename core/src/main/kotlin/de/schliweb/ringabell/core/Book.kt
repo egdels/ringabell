@@ -10,7 +10,7 @@ import java.util.UUID
 
 /**
  * All reminders of this device. Every change goes through [save] first; if that
- * fails, nothing has changed. [changed] runs afterwards. Safe from any thread.
+ * fails, nothing has changed, except that what is due rings. [changed] runs afterwards. Safe from any thread.
  */
 class Book(
     initial: List<Reminder>,
@@ -22,10 +22,14 @@ class Book(
         private set
 
     @Synchronized
-    private fun change(change: (List<Reminder>) -> List<Reminder>) {
+    private fun change(unsaved: Boolean = false, change: (List<Reminder>) -> List<Reminder>) {
         val new = change(reminders)
         if (new == reminders) return
-        save(Notebook(reminders = new))
+        try {
+            save(Notebook(reminders = new))
+        } catch (e: Exception) {
+            if (!unsaved) throw e
+        }
         reminders = new
         changed(new)
     }
@@ -67,7 +71,8 @@ class Book(
     /** Marks everything that is due as ringing, with its next ringing planned; returns whether there was any. */
     fun ring(now: Instant, zone: ZoneId): Boolean {
         var any = false
-        change { all ->
+        // A full disk must not keep the bell quiet: then it rings without being saved.
+        change(unsaved = true) { all ->
             all.map {
                 val wake = it.wake(now, zone)
                 if (wake == null || wake > now) it else it.rang(now).also { any = true }

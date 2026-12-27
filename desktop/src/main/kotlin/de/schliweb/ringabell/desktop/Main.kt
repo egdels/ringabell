@@ -17,6 +17,7 @@ import java.io.IOException
 import java.net.StandardProtocolFamily
 import java.net.UnixDomainSocketAddress
 import java.nio.channels.FileChannel
+import java.nio.channels.FileLock
 import java.nio.channels.ServerSocketChannel
 import java.nio.channels.SocketChannel
 import java.nio.file.Files
@@ -34,8 +35,7 @@ fun main(arguments: Array<String>) {
     System.setProperty("apple.awt.application.appearance", "system")
     val home = Files.createDirectories(home())
     val socket = UnixDomainSocketAddress.of(home.resolve("window"))
-    // Held until the program ends; two would ring twice and overwrite each other's reminders.
-    val lock = FileChannel.open(home.resolve("lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE).tryLock()
+    lock = FileChannel.open(home.resolve("lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE).tryLock()
     if (lock == null) {
         // It is running: that one shows its window.
         SocketChannel.open(socket).close()
@@ -45,11 +45,19 @@ fun main(arguments: Array<String>) {
     if (System.getProperty("jpackage.app-path") != null) {
         System.setErr(java.io.PrintStream(Files.newOutputStream(home.resolve("ringabell.log")), true))
     }
+    Autostart.repair()
     val app = App(home)
     speak(app.settings.language)
     SwingUtilities.invokeAndWait { show(app, hidden = Autostart.HIDDEN in arguments, socket.path) }
     app.start()
 }
+
+/**
+ * Held until the program ends; two would ring twice and overwrite each other's reminders.
+ * Here, and not in [main]: what nothing refers to any more is closed whenever Java tidies up, and the lock with it.
+ */
+@Volatile
+private var lock: FileLock? = null
 
 private fun show(app: App, hidden: Boolean, socket: Path) {
     look(dark())

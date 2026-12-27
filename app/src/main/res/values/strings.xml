@@ -49,6 +49,8 @@
     <string name="sync_state">Last read: %1$s, other devices: %2$d</string>
     <string name="sync_failed">The folder cannot be reached. The reminders go on ringing, but are not synchronised.</string>
     <string name="sync_broken">The file %1$s in the shared folder is damaged. The changes of its device are missing here. Delete it in the folder, then its device writes it again.</string>
+    <string name="sync_newer">The file %1$s in the shared folder was written by a newer RingABell. The changes of its device are missing here until RingABell is updated on this device.</string>
+    <string name="unreadable">The reminders saved on this device could not be read. They are kept aside, and the list starts empty. With a shared folder, what the other devices know comes back.</string>
     <string name="sync_choose">Choose folder</string>
     <string name="sync_stop">Stop synchronising</string>
     <string name="menu">Menu</string>

@@ -8,6 +8,7 @@ import de.schliweb.ringabell.core.Reminder
 import de.schliweb.ringabell.core.Schedule
 import de.schliweb.ringabell.core.likelyWords
 import de.schliweb.ringabell.core.understand
+import de.schliweb.ringabell.core.WavFile
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
@@ -15,6 +16,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import java.util.TimeZone
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -70,8 +72,13 @@ class App(home: Path, private val bell: Bell = Bell()) {
     var latest: Int? = null
         private set
 
+    /** What was there could not be read and is kept aside: the list starts empty. */
+    @Volatile
+    var unreadable = false
+        private set
+
     private val drafts = java.util.concurrent.ConcurrentHashMap<Int, Draft>()
-    val book = openBook(home) {
+    val book = openBook(home, { unreadable = true }) {
         clock.execute(::look)
         folder.execute(::syncNow)
         screen?.changed()
@@ -79,6 +86,7 @@ class App(home: Path, private val bell: Bell = Bell()) {
 
     fun start() {
         book.nameAll()
+        adopt()
         clock.execute(::look)
         folder.scheduleWithFixedDelay(::syncNow, 0, 60, TimeUnit.SECONDS)
         volume.scheduleWithFixedDelay(::checkVolume, 0, 10, TimeUnit.MINUTES)
@@ -94,14 +102,38 @@ class App(home: Path, private val bell: Bell = Bell()) {
         }
     }
 
+    /** Recordings of a program that ended while it listened: nothing that was said is lost. */
+    private fun adopt() {
+        val known = book.reminders.mapNotNull { it.recording }.toSet()
+        val files = Files.newDirectoryStream(recordings, "*.wav").use { it.toList() }.sortedBy { it.fileName.toString() }
+        for (file in files) {
+            val name = file.fileName.toString()
+            if (name in known) continue
+            if (Files.size(file) <= WavFile.HEADER) {
+                Files.deleteIfExists(file)
+                continue
+            }
+            val at = name.removeSuffix(".wav").toLongOrNull()?.let(Instant::ofEpochMilli) ?: Files.getLastModifiedTime(file).toInstant()
+            take("", LocalDateTime.ofInstant(at, ZoneId.systemDefault()).truncatedTo(ChronoUnit.SECONDS), name)
+        }
+    }
+
+    /** Java asks the system for its time zone only once; a computer that travels has another one. */
+    private fun zone(): ZoneId {
+        System.clearProperty("user.timezone")
+        TimeZone.setDefault(null)
+        return ZoneId.systemDefault()
+    }
+
     /** Rings if it is time, and looks again when it will be. */
     private fun look() {
         try {
             val now = Instant.now()
+            val zone = zone()
             // Saves the next ringing before anything here can fail, and comes back here through the book.
-            if (book.ring(now, ZoneId.systemDefault())) ring()
+            if (book.ring(now, zone)) ring()
             if (ringing && book.reminders.none { it.waiting }) silence()
-            val wake = book.reminders.mapNotNull { it.wake(now, ZoneId.systemDefault()) }.minOrNull()
+            val wake = book.reminders.mapNotNull { it.wake(now, zone) }.minOrNull()
             // At least twice a minute: this clock stands still while the computer sleeps.
             val wait = wake?.let { Duration.between(Instant.now(), it).toMillis() }?.coerceIn(10, LONGEST) ?: LONGEST
             next?.cancel(false)
@@ -198,14 +230,17 @@ class App(home: Path, private val bell: Bell = Bell()) {
         book.update(id) { it.corrected(title.trim(), schedule, Instant.now(), ZoneId.systemDefault()) }
     }
 
-    /** Any answer ends the noise; what else waits rings again. */
-    fun finish(id: Int) {
-        book.update(id) { it.finished(Instant.now(), ZoneId.systemDefault()) }
+    /**
+     * Any answer ends the noise; what else waits rings again. [due]: what the one who answers has seen.
+     * A second click, or one after another device answered, changes nothing.
+     */
+    fun finish(id: Int, due: LocalDateTime?) {
+        book.update(id) { it.finished(Instant.now(), ZoneId.systemDefault(), due) }
         clock.execute(::silence)
     }
 
-    fun later(id: Int, minutes: Long) {
-        book.update(id) { it.putOff(Instant.now(), Duration.ofMinutes(minutes)) }
+    fun later(id: Int, minutes: Long, due: LocalDateTime?) {
+        book.update(id) { it.putOff(Instant.now(), Duration.ofMinutes(minutes), due) }
         clock.execute(::silence)
     }
 
@@ -216,6 +251,12 @@ class App(home: Path, private val bell: Bell = Bell()) {
     }
 
     fun end() {
+        // What is just being said is kept: the recording ends, and its reminder is written.
+        if (listens) {
+            listening.stop()
+            val patience = System.nanoTime() + 3_000_000_000
+            while (listens && System.nanoTime() < patience) Thread.sleep(20)
+        }
         bell.stop()
         clock.shutdownNow()
     }

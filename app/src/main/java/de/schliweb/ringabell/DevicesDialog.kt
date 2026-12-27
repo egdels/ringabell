@@ -37,6 +37,7 @@ fun DevicesDialog(model: ListenViewModel, onDismiss: () -> Unit) {
                     Caption(stringResource(R.string.sync_state, it.format(formats.time), state.others))
                 }
                 state.broken?.let { Notice(stringResource(R.string.sync_broken, it)) }
+                state.newer?.let { Notice(stringResource(R.string.sync_newer, it)) }
                 if (state.failed) Notice(stringResource(R.string.sync_failed))
                 PlainButton(stringResource(R.string.sync_choose)) { choose.launch(null) }
                 if (state.folder != null) {

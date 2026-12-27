@@ -88,6 +88,9 @@ class RingService : Service() {
         private const val RING_MILLIS = 60_000L
 
         fun start(context: Context) {
+            // The alarm keeps the phone awake only until its receiver returns; the service starts after that.
+            val awake = context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RingABell:start")
+            awake.acquire(10_000)
             try {
                 context.startForegroundService(Intent(context, RingService::class.java))
             } catch (e: RuntimeException) {

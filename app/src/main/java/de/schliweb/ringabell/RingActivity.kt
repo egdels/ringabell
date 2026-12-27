@@ -4,6 +4,7 @@
 package de.schliweb.ringabell
 
 import android.content.Context
+import android.media.AudioManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -37,6 +38,8 @@ class RingActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
+        // The keys at the side change what rings, not the music.
+        volumeControlStream = AudioManager.STREAM_ALARM
         enableEdgeToEdge()
         setContent {
             val reminders by store.reminders.collectAsStateWithLifecycle()
@@ -57,14 +60,14 @@ class RingActivity : ComponentActivity() {
                                 )
                                 Text(reminder.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineLarge)
                                 Button(
-                                    { AnswerReceiver.finish(this@RingActivity, reminder.id) },
+                                    { AnswerReceiver.finish(this@RingActivity, reminder.id, reminder.due) },
                                     Modifier.fillMaxWidth().height(80.dp),
                                     shape = MaterialTheme.shapes.medium,
                                 ) { Text(stringResource(R.string.done), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall) }
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     for ((minutes, text) in listOf(10 to R.string.later_10, 60 to R.string.later_60)) {
                                         PlainButton(stringResource(text), Modifier.weight(1f).height(64.dp)) {
-                                            AnswerReceiver.later(this@RingActivity, reminder.id, minutes)
+                                            AnswerReceiver.later(this@RingActivity, reminder.id, minutes, reminder.due)
                                         }
                                     }
                                 }

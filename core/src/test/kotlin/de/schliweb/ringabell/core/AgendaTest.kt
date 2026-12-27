@@ -70,9 +70,9 @@ class AgendaTest {
             mapOf(Section.NOW to listOf("Tabletten 10:00"), Section.TOMORROW to listOf("Tabletten 10:00 again")),
             show(now, pills),
         )
-        val later = pills.putOff(now.instant(), Duration.ofHours(1))
+        val later = pills.put(now.instant(), Duration.ofHours(1))
         assertEquals(listOf("Tabletten 11:02"), show(now, later)[Section.TODAY])
-        val done = reminder("Oma", Days.Once(today), "10:00").finished(now.instant(), zone)
+        val done = reminder("Oma", Days.Once(today), "10:00").done(now.instant(), zone)
         assertEquals(mapOf(Section.DONE to listOf("Oma 10:02")), show(now, done))
         assertEquals(emptyMap(), show(now, done.removed(now.instant())))
     }

@@ -44,6 +44,8 @@
     <string name="sync_state">Zuletzt gelesen: %1$s Uhr, andere Geräte: %2$d</string>
     <string name="sync_failed">Der Ordner ist nicht erreichbar. Die Erinnerungen klingeln weiter, werden aber nicht abgeglichen.</string>
     <string name="sync_broken">Die Datei %1$s im gemeinsamen Ordner ist beschädigt. Die Änderungen ihres Geräts fehlen hier. Lösche sie im Ordner, dann schreibt ihr Gerät sie neu.</string>
+    <string name="sync_newer">Die Datei %1$s im gemeinsamen Ordner stammt von einem neueren RingABell. Die Änderungen ihres Geräts fehlen hier, bis RingABell auf diesem Gerät aktualisiert ist.</string>
+    <string name="unreadable">Die auf diesem Gerät gespeicherten Erinnerungen ließen sich nicht lesen. Sie sind beiseitegelegt, und die Liste beginnt leer. Mit einem gemeinsamen Ordner kommt zurück, was die anderen Geräte wissen.</string>
     <string name="sync_choose">Ordner wählen</string>
     <string name="sync_stop">Nicht mehr abgleichen</string>
     <string name="menu">Menü</string>

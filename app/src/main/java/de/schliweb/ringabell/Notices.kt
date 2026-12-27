@@ -46,7 +46,7 @@ object Notices {
             PendingIntent.FLAG_IMMUTABLE,
         )
         fun action(text: String, minutes: Int) =
-            Notification.Action.Builder(null, text, AnswerReceiver.intent(context, reminder.id, minutes)).build()
+            Notification.Action.Builder(null, text, AnswerReceiver.intent(context, reminder, minutes)).build()
         return Notification.Builder(context, if (loud) LOUD else QUIET)
             .setSmallIcon(R.drawable.ic_bell)
             .setContentTitle(reminder.title)
