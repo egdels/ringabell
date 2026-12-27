@@ -1,0 +1,4 @@
+Vorab-Version zum Ausprobieren:
+- Aufnahmen werden beim Anhören so laut wie Sprache abgespielt
+- „Beim Klingeln vorsprechen“ im Menü: zwischen den Glockenschlägen hörst du mit deiner Stimme, worum es geht
+- Der Ordner für mehrere Geräte lässt sich mit einem Kennwort verschlüsseln; alle Geräte brauchen dafür diese Version

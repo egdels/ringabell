@@ -1,0 +1,4 @@
+Pre-release for trying out:
+- Recordings are played as loud as speech when you listen to them
+- "Say it when it rings" in the menu: between the strokes of the bell you hear in your own voice what it is about
+- The folder for several devices can be sealed with a password; all devices need this version for it
