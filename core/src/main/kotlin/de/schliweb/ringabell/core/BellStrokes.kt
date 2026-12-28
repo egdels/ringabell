@@ -86,6 +86,16 @@ suspend fun titleCut(
             tries--
             if (says(ending(later + LATER))) later += LATER else break
         }
+        if (piece == edges.size - 1) {
+            // Nothing comes after the last piece: as much of its last word as is still the title, to
+            // the fiftieth of a second. What follows it fades away with it and is not heard as a word.
+            if (tries > 0 && later + LATER / 2 <= between.endInclusive + 1e-9) {
+                tries--
+                if (says(ending(later + LATER / 2))) later += LATER / 2
+            }
+            edges[piece] = edges[piece].start..later
+            continue
+        }
         if (later < told + LATER - 1e-9) continue
         val quiet = quietest(samples, rate, told + LATER, later)
         val sound = generateSequence(told) { it + 0.01 }.takeWhile { it <= quiet }.maxOf { level(samples, rate, it) }
@@ -204,10 +214,13 @@ fun titleCuts(reminder: Reminder, recording: java.io.File): List<List<ClosedFloa
 private fun cut(voice: ShortArray, rate: Int, pieces: List<ClosedFloatingPointRange<Double>>): ShortArray {
     val fade = rate / 50
     val over = rate * 7 / 100
+    // Where the last piece ends in the middle of speech, a hard end sounds cut off: it goes on a
+    // little and fades away, as a voice does.
+    val away = rate * 6 / 100
     val parts = pieces.mapIndexedNotNull { number, piece ->
         // A little more of each where they meet: that is where they run into each other.
         val first = ((piece.start * rate).toInt() - if (number > 0) over / 3 else 0).coerceIn(0, voice.size)
-        val last = ((piece.endInclusive * rate).toInt() + if (number < pieces.size - 1) over / 3 else 0).coerceIn(first, voice.size)
+        val last = ((piece.endInclusive * rate).toInt() + if (number < pieces.size - 1) over / 3 else away * 2 / 3).coerceIn(first, voice.size)
         voice.copyOfRange(first, last).takeIf { it.isNotEmpty() }
     }
     if (parts.isEmpty()) return ShortArray(0)
@@ -228,7 +241,7 @@ private fun cut(voice: ShortArray, rate: Int, pieces: List<ClosedFloatingPointRa
         out = joined
     }
     return ShortArray(out.size) {
-        val edge = minOf(it, out.size - 1 - it, fade) / fade.toFloat()
+        val edge = minOf(minOf(it, fade) / fade.toFloat(), minOf(out.size - 1 - it, away) / away.toFloat())
         (out[it] * edge).toInt().toShort()
     }
 }
