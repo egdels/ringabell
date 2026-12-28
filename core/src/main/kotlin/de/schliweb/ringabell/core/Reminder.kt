@@ -134,21 +134,24 @@ data class Reminder(
             // recogniser are too rough to be sure that the next word has not begun.
             val quiet = maxOf(start - AIR, before ?: 0.0, 0.0)
             val over = minOf(end + AFTER, next ?: Double.MAX_VALUE)
-            when {
+            val starts = when {
                 before == null -> quiet..quiet
                 start - before > PAUSE -> quiet..start
                 else -> maxOf(start - EARLY, 0.0)..start + LATE
-            }.let { starts ->
-                TitlePiece(
-                    if (starts.start == quiet) quiet else start, if (next == null || next - end > PAUSE) over else next,
-                    starts,
-                    when {
-                        next == null -> over..over
-                        next - end > PAUSE -> end..over
-                        else -> maxOf(next - LATE, start + SHORTEST)..next + EARLY / 2
-                    },
-                )
             }
+            val ends = when {
+                next == null -> over..over
+                next - end > PAUSE -> end..over
+                else -> maxOf(next - LATE, start + SHORTEST)..next + EARLY / 2
+            }
+            TitlePiece(
+                if (starts.start == quiet) quiet else start, if (next == null || next - end > PAUSE) over else next,
+                starts, ends,
+                // Between words that run into each other the recogniser tells the beginning of a
+                // word a little late and its end about right.
+                if (starts.start == quiet) starts else maxOf(start - 0.10, starts.start)..start + 0.02,
+                if (next == null || next - end > PAUSE) ends else maxOf(next - 0.04, ends.start)..next + 0.04,
+            )
         }
     }
 
@@ -301,8 +304,12 @@ private fun parseSchedule(text: String): Schedule {
     return Schedule(days, times.split(',').map(LocalTime::parse).also { require(it.isNotEmpty()) })
 }
 
-/** See [Reminder.titlePieces]. [from] and [until] are the times as the recogniser told them. */
+/**
+ * See [Reminder.titlePieces]. [from] and [until] are the times as the recogniser told them, and
+ * [startNear] and [endNear] where the edges most likely are.
+ */
 class TitlePiece(
     val from: Double, val until: Double,
     val start: ClosedFloatingPointRange<Double>, val end: ClosedFloatingPointRange<Double>,
+    val startNear: ClosedFloatingPointRange<Double> = start, val endNear: ClosedFloatingPointRange<Double> = end,
 )

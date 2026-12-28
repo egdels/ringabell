@@ -7,7 +7,7 @@ import de.schliweb.ringabell.core.Language
 import de.schliweb.ringabell.core.Pause
 import de.schliweb.ringabell.core.Reminder
 import de.schliweb.ringabell.core.WavFile
-import de.schliweb.ringabell.core.titleCut
+import de.schliweb.ringabell.core.titleCutNow
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDateTime
@@ -53,9 +53,9 @@ class Listening(private val recordings: Path) {
         val mine = starts.get()
         speech.execute {
             val found = try {
-                titleCut(reminder, file) { rate, samples ->
+                titleCutNow(reminder, file) { rate, samples ->
                     // Somebody speaks again: the recogniser is needed for that now.
-                    if (rate != Tinyasr.RATE || starts.get() != mine) return@titleCut ""
+                    if (rate != Tinyasr.RATE || starts.get() != mine) return@titleCutNow ""
                     recogniser(language).listen(samples.toList().chunked(Tinyasr.RATE / 10).map { it.toFloatArray() }.asSequence(), words) {}
                 }
             } catch (e: Throwable) {

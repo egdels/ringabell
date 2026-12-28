@@ -3,6 +3,10 @@
 
 package de.schliweb.ringabell.core
 
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.startCoroutine
+
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -58,14 +62,43 @@ fun voice(recording: java.io.File, pieces: List<ClosedFloatingPointRange<Double>
  * the recogniser that understood the sentence is the judge of what can be understood. [listen] gets
  * the rate and the samples of one try. Null if none is heard so: then the whole sentence says it.
  */
-fun titleCut(
-    reminder: Reminder, recording: java.io.File, listen: (Int, FloatArray) -> String,
+suspend fun titleCut(
+    reminder: Reminder, recording: java.io.File, listen: suspend (Int, FloatArray) -> String,
 ): List<ClosedFloatingPointRange<Double>>? {
     for (pieces in titleCuts(reminder, recording)) {
         val (rate, voice) = voice(recording, pieces) ?: continue
         if (reminder.saysTitle(listen(rate, FloatArray(voice.size) { voice[it] / 32768f }))) return pieces
     }
     return null
+}
+
+/** [titleCut] for a [listen] that does not wait for anything. */
+fun titleCutNow(
+    reminder: Reminder, recording: java.io.File, listen: (Int, FloatArray) -> String,
+): List<ClosedFloatingPointRange<Double>>? {
+    var result: Result<List<ClosedFloatingPointRange<Double>>?>? = null
+    val search: suspend () -> List<ClosedFloatingPointRange<Double>>? = { titleCut(reminder, recording) { rate, samples -> listen(rate, samples) } }
+    search.startCoroutine(Continuation(EmptyCoroutineContext) { result = it })
+    return checkNotNull(result) { "the search waited" }.getOrThrow()
+}
+
+/** The time, in seconds, of the quietest fiftieth of a second of [samples] between [from] and [until]. */
+private fun quietest(samples: FloatArray, rate: Int, from: Double, until: Double): Double {
+    val window = maxOf(rate / 50, 1)
+    var best = from
+    var least = Double.MAX_VALUE
+    var at = from
+    while (at <= until + 1e-9) {
+        val first = ((at * rate).toInt() - window / 2).coerceIn(0, maxOf(samples.size - window, 0))
+        var sum = 0.0
+        for (i in first until minOf(first + window, samples.size)) sum += samples[i].toDouble() * samples[i]
+        if (sum < least) {
+            least = sum
+            best = at
+        }
+        at += 0.01
+    }
+    return best
 }
 
 /** Every try is a second of work for the recogniser. */
@@ -80,10 +113,13 @@ private const val PLACES = 4
 private const val APART = 0.04
 
 /**
- * Ways to cut the title of [reminder] out of [recording], the pieces in seconds, the best first:
- * in turn one that cuts where it is quietest and one that cuts where the recogniser told the words.
- * A cut through a sound leaves a rest of the word beside it, which is heard as a hiccup even where
- * the title is understood; but where people do not pause, the quietest place may be inside a word.
+ * Ways to cut the title of [reminder] out of [recording], the pieces in seconds, the best first.
+ * The judge of them is strict about a word too many and lenient about a word that is cut short,
+ * which it completes by itself: "Wäsche wasch" is "Wäsche waschen" to it. So the first is the one
+ * that cuts at the quietest place close to where the recogniser told the words: a cut through a
+ * sound leaves a rest of the word beside it, which is heard as a hiccup, and the quietest place a
+ * little further away may be inside a word. Then in turn those that cut where it is quietest at all
+ * and those that cut where the words were told.
  */
 fun titleCuts(reminder: Reminder, recording: java.io.File): List<List<ClosedFloatingPointRange<Double>>> {
     val pieces = reminder.titlePieces().takeIf { it.isNotEmpty() } ?: return emptyList()
@@ -116,7 +152,9 @@ fun titleCuts(reminder: Reminder, recording: java.io.File): List<List<ClosedFloa
         else steps.mapIndexed { rank, step -> (at + step).coerceIn(between) to rank.toDouble() }.distinctBy { it.first }
     val quiet = ways(pieces.flatMap { listOf(places(it.start), places(it.end)) })
     val known = ways(pieces.flatMap { listOf(told(it.start, it.from, STARTS), told(it.end, it.until, ENDS)) })
-    return (0 until maxOf(quiet.size, known.size)).flatMap { listOfNotNull(quiet.getOrNull(it), known.getOrNull(it)) }
+    val near = pieces.map { quietest(samples, rate, it.startNear.start, it.startNear.endInclusive)..quietest(samples, rate, it.endNear.start, it.endNear.endInclusive) }
+        .takeIf { cut -> cut.all { it.endInclusive - it.start > 0.1 } }
+    return (listOfNotNull(near) + (0 until maxOf(quiet.size, known.size)).flatMap { listOfNotNull(quiet.getOrNull(it), known.getOrNull(it)) })
         .distinct().take(MOST_CUTS)
 }
 

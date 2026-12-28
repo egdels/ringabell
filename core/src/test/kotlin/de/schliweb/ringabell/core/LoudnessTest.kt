@@ -233,11 +233,23 @@ class LoudnessTest {
             }
             val cuts = titleCuts(fast, file)
             assertEquals(10, cuts.size)
-            // In turn with the times as they were told.
-            assertEquals(listOf(0.7..1.22, 2.12..2.99), round(cuts[1]))
+            // The first is the quietest place close to where the words were told;
+            // then in turn the quietest at all and the times as they were told.
+            assertEquals(1.16, cuts[1][0].endInclusive, 0.015)
+            assertEquals(2.22, cuts[1][1].start, 0.015)
+            assertEquals(listOf(0.7..1.22, 2.12..2.99), round(cuts[2]))
+            // A dip inside the word, further from where it was told to end, is not where it ends.
+            WavFile(file, rate).use {
+                it.add(tone(0.1f, 1.10) + FloatArray(rate / 50) + tone(0.1f, 0.09) + FloatArray(rate / 100) + tone(0.1f, 0.97) + FloatArray(rate / 25) + tone(0.1f, 0.76))
+            }
+            assertEquals(1.22, titleCuts(fast, file)[0][0].endInclusive, 0.015)
+            assertEquals(1.11, titleCuts(fast, file)[1][0].endInclusive, 0.015)
+            WavFile(file, rate).use {
+                it.add(tone(0.1f, 1.14) + FloatArray(rate / 25) + tone(0.1f, 1.02) + FloatArray(rate / 25) + tone(0.1f, 0.76))
+            }
             assertEquals(0.7, cuts[0][0].start, 0.001)
-            assertEquals(1.16, cuts[0][0].endInclusive, 0.015)
-            assertEquals(2.22, cuts[0][1].start, 0.015)
+            assertEquals(1.18, cuts[0][0].endInclusive, 0.015)
+            assertEquals(2.2, cuts[0][1].start, 0.015)
             assertEquals(2.99, cuts[0][1].endInclusive, 0.001)
             assertEquals(cuts.size, cuts.distinct().size)
             // The recogniser is the judge: the first cut that it hears as the title, in what would be played.
@@ -247,13 +259,13 @@ class LoudnessTest {
                 tried += samples.size / from.toDouble()
                 return if (tried.size == 3) "Oma anrufen." else "O mal rufen."
             }
-            assertEquals(cuts[2], titleCut(fast, file, ::listen))
+            assertEquals(cuts[2], titleCutNow(fast, file, ::listen))
             assertEquals(3, tried.size)
             assertEquals(0.46 + 0.77 - 0.02, tried[0], 0.12)
             tried.clear()
-            assertNull(titleCut(fast, file) { _, _ -> "O mal rufen.".also { tried += 0.0 } })
+            assertNull(titleCutNow(fast, file) { _, _ -> "O mal rufen.".also { tried += 0.0 } })
             assertEquals(10, tried.size)
-            assertNull(titleCut(fast.copy(heard = null), file) { _, _ -> "Oma anrufen." })
+            assertNull(titleCutNow(fast.copy(heard = null), file) { _, _ -> "Oma anrufen." })
             WavFile(file, rate).use { it.add(tone(0.1f, 6.0)) }
             // Pieces outside the recording: all of it.
             assertEquals(6.0 + 0.7, (ringing(44_100, file, listOf(9.0..10.0)).size - bell.size) / 44_100.0, 0.25)

@@ -8,8 +8,7 @@ import android.util.Log
 import de.schliweb.ringabell.core.Language
 import de.schliweb.ringabell.core.Reminder
 import de.schliweb.ringabell.core.likelyWords
-import de.schliweb.ringabell.core.titleCuts
-import de.schliweb.ringabell.core.voice
+import de.schliweb.ringabell.core.titleCut
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -60,17 +59,15 @@ object TitleCuts {
     private suspend fun find(
         app: Context, reminder: Reminder, recording: File, language: Language, words: List<String>,
     ): List<ClosedFloatingPointRange<Double>>? {
-        for ((number, pieces) in titleCuts(reminder, recording).withIndex()) {
-            val (rate, samples) = voice(recording, pieces) ?: continue
-            if (rate != Speech.RATE) return null
-            val audio = FloatArray(samples.size) { samples[it] / 32768f }.toList().chunked(Speech.RATE / 10).map { it.toFloatArray() }
-            val heard = Speech.listen(app.assets, audio.asFlow(), language, words) {}
-            val right = reminder.saysTitle(heard.text)
+        var number = 0
+        return titleCut(reminder, recording) { rate, samples ->
+            if (rate != Speech.RATE) return@titleCut ""
+            val heard = Speech.listen(app.assets, samples.toList().chunked(Speech.RATE / 10).map { it.toFloatArray() }.asFlow(), language, words) {}
             // Without what was heard: it is a part of a reminder.
-            Log.i("RingABell", "title cut ${number + 1} of ${reminder.id}: ${heard.workMillis} ms, ${if (right) "the title" else "not the title"}")
-            if (right) return pieces
+            val right = if (reminder.saysTitle(heard.text)) "the title" else "not the title"
+            Log.i("RingABell", "title cut ${++number} of ${reminder.id}: ${heard.workMillis} ms, $right")
+            heard.text
         }
-        return null
     }
 
     /** Somebody speaks: the recogniser is needed for that now. */
