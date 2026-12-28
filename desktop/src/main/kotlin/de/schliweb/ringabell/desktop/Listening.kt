@@ -42,21 +42,27 @@ class Listening(private val recordings: Path) {
     /**
      * Looks for the pieces of its recording that say only what [reminder] is about: cuts it in several
      * ways and lets the recogniser listen to each, until it hears the title and nothing else.
-     * [onFound] comes on the speech thread, and not at all if there is none.
+     * [onDone] comes on the speech thread with the pieces, or null if there are none; [onLeft] instead
+     * if somebody spoke again before all were tried.
      */
-    fun titleCut(reminder: Reminder, words: List<String>, language: Language, onFound: (List<ClosedFloatingPointRange<Double>>) -> Unit) {
-        val file = recordings.resolve(reminder.recording ?: return).toFile()
+    fun titleCut(
+        reminder: Reminder, words: List<String>, language: Language,
+        onLeft: () -> Unit, onDone: (List<ClosedFloatingPointRange<Double>>?) -> Unit,
+    ) {
+        val file = recordings.resolve(reminder.recording ?: return onLeft()).toFile()
         val mine = starts.get()
         speech.execute {
-            try {
+            val found = try {
                 titleCut(reminder, file) { rate, samples ->
                     // Somebody speaks again: the recogniser is needed for that now.
                     if (rate != Tinyasr.RATE || starts.get() != mine) return@titleCut ""
                     recogniser(language).listen(samples.toList().chunked(Tinyasr.RATE / 10).map { it.toFloatArray() }.asSequence(), words) {}
-                }?.let(onFound)
+                }
             } catch (e: Throwable) {
                 System.err.println("no title cut: $e")
+                null
             }
+            if (starts.get() == mine) onDone(found) else onLeft()
         }
     }
 

@@ -141,6 +141,14 @@ class LoudnessTest {
         assertNull(dentist.titleSaid())
         assertEquals(listOf(3.28..4.45), round(dentist.withCut(listOf(3.28..4.45)).titleSaid()))
         assertNull(dentist.withCut(listOf(3.28..4.45)).withCut(null).titleSaid())
+        // Looked for once: until there is a cut, or it is known that there is none.
+        assertTrue(dentist.wantsCut(Language.GERMAN))
+        assertFalse(dentist.wantsCut(Language.ENGLISH))
+        assertFalse(dentist.withCut(listOf(3.28..4.45)).wantsCut(Language.GERMAN))
+        assertFalse(dentist.withCut(null).wantsCut(Language.GERMAN))
+        assertFalse(dentist.copy(heard = null).wantsCut(Language.GERMAN))
+        assertFalse(dentist.copy(recording = null).wantsCut(Language.GERMAN))
+        assertFalse(dentist.removed(java.time.Instant.now()).wantsCut(Language.GERMAN))
         // Two pieces around the time, each with a silence beside it: one way.
         val call = heard("Oma morgen um 15 Uhr anrufen", "0.10-0.40 0.80-1.20 1.30-1.40 1.50-1.90 2.00-2.20 2.60-3.20")
         assertEquals("Oma anrufen", call.title)

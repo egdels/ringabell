@@ -88,6 +88,7 @@ class App(home: Path, private val bell: Bell = Bell()) {
     fun start() {
         book.nameAll()
         adopt()
+        cuts()
         clock.execute(::look)
         folder.scheduleWithFixedDelay(::syncNow, 0, 60, TimeUnit.SECONDS)
         volume.scheduleWithFixedDelay(::checkVolume, 0, 10, TimeUnit.MINUTES)
@@ -232,11 +233,32 @@ class App(home: Path, private val bell: Bell = Bell()) {
         val id = book.add(sentence, said, recording, language, heard).id
         latest = id
         understood(id, understand(sentence, said, language))
-        val reminder = book.reminders.firstOrNull { it.id == id }?.takeIf { heard != null } ?: return
-        listening.titleCut(reminder, likelyWords(book.reminders, language), language) { pieces ->
+        cuts()
+    }
+
+    private val cutting = java.util.concurrent.atomic.AtomicBoolean()
+    private val triedCuts = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
+
+    /**
+     * Looks for the cut that says only the title, for all reminders that have none yet, the newest
+     * first: the one that was just said, and those left over because somebody spoke again or the
+     * program ended.
+     */
+    private fun cuts() {
+        if (!cutting.compareAndSet(false, true)) return
+        val reminder = book.reminders.filter { it.wantsCut(language) && it.id !in triedCuts }.maxByOrNull { it.said }
+        if (reminder == null) return cutting.set(false)
+        triedCuts += reminder.id
+        listening.titleCut(reminder, likelyWords(book.reminders, language), language, {
+            // Somebody spoke again: after that it is this one's turn once more.
+            triedCuts -= reminder.id
+            cutting.set(false)
+        }) { pieces ->
             // Only if the sentence is still the one that was cut.
-            book.update(id) { if (it.heard == reminder.heard && it.sentence == reminder.sentence) it.withCut(pieces) else it }
+            book.update(reminder.id) { if (it.heard == reminder.heard && it.sentence == reminder.sentence) it.withCut(pieces) else it }
             screen?.changed()
+            cutting.set(false)
+            cuts()
         }
     }
 

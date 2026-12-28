@@ -63,7 +63,11 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
     init {
         adopt()
         // A failure shows with the first try, which loads again.
-        viewModelScope.launch { runCatching { Speech.prepare(app.assets, Tongue.of(app)) } }
+        viewModelScope.launch {
+            runCatching { Speech.prepare(app.assets, Tongue.of(app)) }
+            // What was left over the last time.
+            if (!listening) TitleCuts.find(app, Tongue.of(app))
+        }
     }
 
     fun start() {
@@ -110,7 +114,7 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
                     val id = app.store.add(sentence, said, file.name, language, times).id
                     understood(id, understand(sentence, said, language))
                     latest = id
-                    if (times != null) TitleCuts.find(app, id, file, language)
+                    TitleCuts.find(app, language)
                 } else {
                     file.delete()
                 }

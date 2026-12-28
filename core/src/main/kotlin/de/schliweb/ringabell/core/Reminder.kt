@@ -152,9 +152,16 @@ data class Reminder(
         }
     }
 
-    /** [pieces] were heard as the title; null: none was. */
+    /** [pieces] were heard as the title; null: all were tried and none was, so that nobody tries again. */
     fun withCut(pieces: List<ClosedFloatingPointRange<Double>>?) =
-        copy(cut = pieces?.joinToString(" ") { "%.2f-%.2f".format(java.util.Locale.ROOT, it.start, it.endInclusive) })
+        copy(cut = pieces?.joinToString(" ") { "%.2f-%.2f".format(java.util.Locale.ROOT, it.start, it.endInclusive) } ?: "")
+
+    /**
+     * Whether a cut for the title is still to be looked for, with the recogniser of [language]: after
+     * a sentence was said, and later for what was left over because somebody spoke again or the app ended.
+     */
+    fun wantsCut(language: Language) =
+        cut == null && heard != null && recording != null && !removed && done == null && this.language == language.code
 
     /** When to ring next; null if it is done or not planned yet. */
     fun wake(now: Instant, zone: ZoneId): Instant? = when {
