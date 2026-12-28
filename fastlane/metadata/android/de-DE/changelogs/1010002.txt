@@ -1,0 +1,4 @@
+Vorab-Version zum Ausprobieren. Seit der letzten:
+- Beim Klingeln wird nur gesagt, worum es geht: RingABell schneidet den Titel aus deiner Aufnahme und prüft selbst, ob er zu verstehen ist; sonst bleibt es beim ganzen Satz
+- „Titel anhören“ bei der Erinnerung spielt, was die Glocke sagen wird
+- Auch ein Titel, in dessen Mitte die Zeit steht, wird am Stück gesprochen

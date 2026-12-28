@@ -1,0 +1,4 @@
+Pre-release for trying out. Since the last one:
+- When it rings, only what it is about is said: RingABell cuts the title out of your recording and checks by itself that it can be understood; otherwise the whole sentence stays
+- "Listen to title" on the reminder plays what the bell will say
+- A title with the time in the middle of it is said in one piece as well
