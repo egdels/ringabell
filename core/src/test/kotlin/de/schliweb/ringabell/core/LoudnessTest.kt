@@ -260,8 +260,27 @@ class LoudnessTest {
                 return if (tried.size == 3) "Oma anrufen." else "O mal rufen."
             }
             assertEquals(cuts[2], titleCutNow(fast, file, ::listen))
-            assertEquals(3, tried.size)
+            // After the third one try for a later end, which was not the title.
+            assertEquals(4, tried.size)
             assertEquals(0.46 + 0.77 - 0.02, tried[0], 0.12)
+            tried.clear()
+            // A judge that completes what is cut short, and a last syllable after a short quiet place:
+            // "Oma" ends after it, where it is quiet again, and not later, where the next word begins.
+            WavFile(file, rate).use {
+                it.add(tone(0.1f, 1.20) + FloatArray(rate / 50) + tone(0.1f, 0.05) + FloatArray(rate / 50) + tone(0.1f, 0.91) + FloatArray(rate / 25) + tone(0.1f, 0.76))
+            }
+            assertEquals(1.21, titleCuts(fast, file)[0][0].endInclusive, 0.015)
+            val whole = titleCutNow(fast, file) { from, samples -> if (samples.size / from.toDouble() < 1.42) "Oma anrufen." else "Oma in anrufen." }!!
+            assertEquals(1.28, whole[0].endInclusive, 0.015)
+            assertEquals(2.2, whole[1].start, 0.015)
+            // Without a sound in between it stays where it was: later there is only more of the next word.
+            WavFile(file, rate).use {
+                it.add(tone(0.1f, 1.20) + FloatArray(rate / 50) + tone(0.1f, 0.98) + FloatArray(rate / 25) + tone(0.1f, 0.76))
+            }
+            assertEquals(1.21, titleCutNow(fast, file) { from, samples -> if (samples.size / from.toDouble() < 1.42) "Oma anrufen." else "Oma in anrufen." }!![0].endInclusive, 0.015)
+            WavFile(file, rate).use {
+                it.add(tone(0.1f, 1.14) + FloatArray(rate / 25) + tone(0.1f, 1.02) + FloatArray(rate / 25) + tone(0.1f, 0.76))
+            }
             tried.clear()
             assertNull(titleCutNow(fast, file) { _, _ -> "O mal rufen.".also { tried += 0.0 } })
             assertEquals(10, tried.size)

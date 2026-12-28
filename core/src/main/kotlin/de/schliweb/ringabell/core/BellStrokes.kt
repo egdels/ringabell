@@ -65,11 +65,49 @@ fun voice(recording: java.io.File, pieces: List<ClosedFloatingPointRange<Double>
 suspend fun titleCut(
     reminder: Reminder, recording: java.io.File, listen: suspend (Int, FloatArray) -> String,
 ): List<ClosedFloatingPointRange<Double>>? {
-    for (pieces in titleCuts(reminder, recording)) {
-        val (rate, voice) = voice(recording, pieces) ?: continue
-        if (reminder.saysTitle(listen(rate, FloatArray(voice.size) { voice[it] / 32768f }))) return pieces
+    suspend fun says(pieces: List<ClosedFloatingPointRange<Double>>): Boolean {
+        val (rate, voice) = voice(recording, pieces) ?: return false
+        return reminder.saysTitle(listen(rate, FloatArray(voice.size) { voice[it] / 32768f }))
     }
-    return null
+    val first = titleCuts(reminder, recording).firstOrNull { says(it) } ?: return null
+    // The judge completes a word that is cut short: "Wäsche wasch" is "Wäsche waschen" to it, and a
+    // short quiet place before a last syllable looks like the end of the word. So where a piece
+    // may end later, it is tried later as long as the title is still all that is heard; and if a
+    // sound and another quiet place come in that stretch, that was a syllable of the word.
+    val open = reminder.titlePieces().map { it.end }
+    val (rate, samples) = WavFile.read(recording) ?: return first
+    val edges = first.toMutableList()
+    var tries = MOST_LATER
+    for ((piece, between) in open.withIndex()) {
+        val told = edges.getOrNull(piece)?.endInclusive ?: break
+        fun ending(at: Double) = edges.toMutableList().also { it[piece] = it[piece].start..at }
+        var later = told
+        while (tries > 0 && later + LATER <= between.endInclusive + 1e-9) {
+            tries--
+            if (says(ending(later + LATER))) later += LATER else break
+        }
+        if (later < told + LATER - 1e-9) continue
+        val quiet = quietest(samples, rate, told + LATER, later)
+        val sound = generateSequence(told) { it + 0.01 }.takeWhile { it <= quiet }.maxOf { level(samples, rate, it) }
+        if (sound - level(samples, rate, quiet) >= SYLLABLE) edges[piece] = edges[piece].start..quiet
+    }
+    return edges
+}
+
+/** In seconds: how much later an end is tried each time; as many tries for it in all. */
+private const val LATER = 0.04
+private const val MOST_LATER = 6
+
+/** So much louder than the quiet place after it, in tenths of a bel, is a sound that is a syllable. */
+private const val SYLLABLE = 0.4
+
+/** How loud a fiftieth of a second of [samples] around [at] is, as the logarithm of its energy. */
+private fun level(samples: FloatArray, rate: Int, at: Double): Double {
+    val window = maxOf(rate / 50, 1)
+    val first = ((at * rate).toInt() - window / 2).coerceIn(0, maxOf(samples.size - window, 0))
+    var sum = 1e-9
+    for (i in first until minOf(first + window, samples.size)) sum += samples[i].toDouble() * samples[i]
+    return kotlin.math.log10(sum)
 }
 
 /** [titleCut] for a [listen] that does not wait for anything. */
