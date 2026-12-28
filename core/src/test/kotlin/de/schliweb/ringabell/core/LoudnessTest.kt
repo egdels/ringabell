@@ -145,7 +145,8 @@ class LoudnessTest {
         val call = heard("Oma morgen um 15 Uhr anrufen", "0.10-0.40 0.80-1.20 1.30-1.40 1.50-1.90 2.00-2.20 2.60-3.20")
         assertEquals("Oma anrufen", call.title)
         assertEquals("Oma anrufen", call.titleSpoken())
-        assertEquals(listOf(listOf(0.0..0.0, 0.85..0.85), listOf(2.4..2.4, 3.65..3.65)), pieces(call))
+        // Not into the next word: a silence is only so long.
+        assertEquals(listOf(listOf(0.0..0.0, 0.4..0.8), listOf(2.4..2.6, 3.65..3.65)), pieces(call))
         // Said without a pause: where "Oma" ends and "anrufen" begins is open.
         val fast = heard("Oma in vier Minuten anrufen", "0.90-1.22 1.22-1.38 1.38-1.70 1.70-2.18 2.18-2.54")
         assertEquals(listOf(listOf(0.7..0.7, 1.1..1.31), listOf(2.0..2.3, 2.99..2.99)), pieces(fast))
@@ -153,6 +154,13 @@ class LoudnessTest {
         assertTrue(fast.saysTitle("Oma anrufen."))
         assertTrue(fast.saysTitle("oma an rufen"))
         assertFalse(fast.saysTitle("O mal rufen."))
+        assertFalse(fast.saysTitle("Oma rufen."))
+        // One letter apart is the same to a recogniser that hears a name now so and now so.
+        assertTrue(fast.saysTitle("Omi anrufen."))
+        assertFalse(fast.saysTitle("O mal anrufen"))
+        assertFalse(fast.saysTitle("Oma anrufe"))
+        assertFalse(fast.saysTitle("Opi einrufen"))
+        assertFalse(heard("Morgen um 15 Uhr Tee", "0.1-0.5 0.6-0.7 0.8-1.2 1.3-1.5 1.6-1.75").saysTitle("Tea"))
         assertFalse(fast.saysTitle("Oma in anrufen"))
         assertFalse(fast.saysTitle(""))
         // Words that follow each other are one piece, and a short word may be said alone if it is understood.

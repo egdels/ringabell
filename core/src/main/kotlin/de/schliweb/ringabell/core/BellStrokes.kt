@@ -113,7 +113,7 @@ fun titleCuts(reminder: Reminder, recording: java.io.File): List<List<ClosedFloa
     }
     fun told(between: ClosedFloatingPointRange<Double>, at: Double, steps: List<Double>) =
         if (between.start >= between.endInclusive) listOf(between.start to 0.0)
-        else steps.mapIndexed { rank, step -> maxOf(at + step, 0.0) to rank.toDouble() }
+        else steps.mapIndexed { rank, step -> (at + step).coerceIn(between) to rank.toDouble() }.distinctBy { it.first }
     val quiet = ways(pieces.flatMap { listOf(places(it.start), places(it.end)) })
     val known = ways(pieces.flatMap { listOf(told(it.start, it.from, STARTS), told(it.end, it.until, ENDS)) })
     return (0 until maxOf(quiet.size, known.size)).flatMap { listOfNotNull(quiet.getOrNull(it), known.getOrNull(it)) }

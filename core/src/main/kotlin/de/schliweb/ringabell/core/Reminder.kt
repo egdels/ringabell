@@ -95,8 +95,13 @@ data class Reminder(
     /** Whether [text], which a recogniser heard in a cut, is the title and nothing else. */
     fun saysTitle(text: String): Boolean {
         fun plain(of: String) = of.lowercase().filter(Char::isLetterOrDigit)
-        val title = titleSpoken()?.let(::plain) ?: return false
-        return title.isNotEmpty() && plain(text) == title
+        val title = titleSpoken()?.let(::plain)?.takeIf { it.isNotEmpty() } ?: return false
+        val heard = plain(text)
+        if (heard == title) return true
+        // One other letter in a title that is long enough: the recogniser does not hear a name the
+        // same way twice, and the first time is no more right than the second. Not a letter more or
+        // less: that is the rest of a word beside it, or a sound that was cut off.
+        return title.length >= 6 && heard.length == title.length && title.indices.count { title[it] != heard[it] } == 1
     }
 
     private fun titleWords(): List<Int>? {
@@ -125,11 +130,25 @@ data class Reminder(
             val before = times.getOrNull(run.first - 1)?.endInclusive
             val end = times[run.last].endInclusive
             val next = times.getOrNull(run.last + 1)?.start
-            TitlePiece(
-                start, next ?: end,
-                if (before == null || start - before > PAUSE) maxOf(start - AIR, 0.0).let { it..it } else maxOf(start - EARLY, 0.0)..start + LATE,
-                if (next == null || next - end > PAUSE) (end + AFTER).let { it..it } else maxOf(next - LATE, start + SHORTEST)..next + EARLY / 2,
-            )
+            // Beside a silence it is cut in the silence, and where that is quietest: the times of the
+            // recogniser are too rough to be sure that the next word has not begun.
+            val quiet = maxOf(start - AIR, before ?: 0.0, 0.0)
+            val over = minOf(end + AFTER, next ?: Double.MAX_VALUE)
+            when {
+                before == null -> quiet..quiet
+                start - before > PAUSE -> quiet..start
+                else -> maxOf(start - EARLY, 0.0)..start + LATE
+            }.let { starts ->
+                TitlePiece(
+                    if (starts.start == quiet) quiet else start, if (next == null || next - end > PAUSE) over else next,
+                    starts,
+                    when {
+                        next == null -> over..over
+                        next - end > PAUSE -> end..over
+                        else -> maxOf(next - LATE, start + SHORTEST)..next + EARLY / 2
+                    },
+                )
+            }
         }
     }
 
