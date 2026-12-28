@@ -61,28 +61,100 @@ fun voice(recording: java.io.File, pieces: List<ClosedFloatingPointRange<Double>
 fun titleCut(
     reminder: Reminder, recording: java.io.File, listen: (Int, FloatArray) -> String,
 ): List<ClosedFloatingPointRange<Double>>? {
-    for (pieces in reminder.titleCuts()) {
+    for (pieces in titleCuts(reminder, recording)) {
         val (rate, voice) = voice(recording, pieces) ?: continue
         if (reminder.saysTitle(listen(rate, FloatArray(voice.size) { voice[it] / 32768f }))) return pieces
     }
     return null
 }
 
-/** Only [pieces] of [voice], in seconds, one after the other; each fades in and out, so that nothing clicks. */
+/** Every try is a second of work for the recogniser. */
+private const val MOST_CUTS = 10
+
+/** Where to cut if the times that the recogniser told are right, or nearly: the likeliest first. */
+private val STARTS = listOf(-0.06, -0.12, 0.0, -0.18)
+private val ENDS = listOf(0.0, -0.04, -0.08, 0.04)
+
+/** As many places for one edge, and so far apart in seconds, that they are not the same to the ear. */
+private const val PLACES = 4
+private const val APART = 0.04
+
+/**
+ * Ways to cut the title of [reminder] out of [recording], the pieces in seconds, the best first:
+ * in turn one that cuts where it is quietest and one that cuts where the recogniser told the words.
+ * A cut through a sound leaves a rest of the word beside it, which is heard as a hiccup even where
+ * the title is understood; but where people do not pause, the quietest place may be inside a word.
+ */
+fun titleCuts(reminder: Reminder, recording: java.io.File): List<List<ClosedFloatingPointRange<Double>>> {
+    val pieces = reminder.titlePieces().takeIf { it.isNotEmpty() } ?: return emptyList()
+    val (rate, samples) = WavFile.read(recording) ?: return emptyList()
+    val window = maxOf(rate / 50, 1)
+    // How loud it is around a time, and 0 for a time that is sure.
+    fun places(between: ClosedFloatingPointRange<Double>): List<Pair<Double, Double>> {
+        if (between.start >= between.endInclusive) return listOf(between.start to 0.0)
+        val all = generateSequence(between.start) { it + 0.01 }.takeWhile { it <= between.endInclusive + 1e-9 }.map { at ->
+            val first = ((at * rate).toInt() - window / 2).coerceIn(0, maxOf(samples.size - window, 0))
+            var sum = 1e-9
+            for (i in first until minOf(first + window, samples.size)) sum += samples[i].toDouble() * samples[i]
+            at to kotlin.math.log10(sum)
+        }.sortedBy { it.second }.toList()
+        val kept = mutableListOf<Pair<Double, Double>>()
+        for (place in all) if (kept.size < PLACES && kept.none { kotlin.math.abs(it.first - place.first) < APART }) kept += place
+        // Against the quietest: an edge that is sure does not count, and neither does one that is as good as it gets.
+        return kept.map { it.first to it.second - kept.first().second }
+    }
+    // All ways to choose one place for each edge, the lowest sum first.
+    fun ways(edges: List<List<Pair<Double, Double>>>): List<List<ClosedFloatingPointRange<Double>>> {
+        var choices = listOf(emptyList<Pair<Double, Double>>())
+        for (edge in edges) choices = choices.flatMap { chosen -> edge.map { chosen + it } }
+        return choices.sortedBy { chosen -> chosen.sumOf { it.second } }
+            .map { chosen -> pieces.indices.map { chosen[2 * it].first..chosen[2 * it + 1].first } }
+            .filter { cut -> cut.all { it.endInclusive - it.start > 0.1 } }
+    }
+    fun told(between: ClosedFloatingPointRange<Double>, at: Double, steps: List<Double>) =
+        if (between.start >= between.endInclusive) listOf(between.start to 0.0)
+        else steps.mapIndexed { rank, step -> maxOf(at + step, 0.0) to rank.toDouble() }
+    val quiet = ways(pieces.flatMap { listOf(places(it.start), places(it.end)) })
+    val known = ways(pieces.flatMap { listOf(told(it.start, it.from, STARTS), told(it.end, it.until, ENDS)) })
+    return (0 until maxOf(quiet.size, known.size)).flatMap { listOfNotNull(quiet.getOrNull(it), known.getOrNull(it)) }
+        .distinct().take(MOST_CUTS)
+}
+
+/**
+ * Only [pieces] of [voice], in seconds, one after the other. The first fades in and the last out, so
+ * that nothing clicks; between two the one runs into the other without a pause, as words do when
+ * they are spoken: a silence there, or a hard edge, is heard as a hiccup.
+ */
 private fun cut(voice: ShortArray, rate: Int, pieces: List<ClosedFloatingPointRange<Double>>): ShortArray {
     val fade = rate / 50
-    val gap = ShortArray(rate / 8)
-    var out = ShortArray(0)
-    for (piece in pieces) {
-        val first = (piece.start * rate).toInt().coerceIn(0, voice.size)
-        val last = (piece.endInclusive * rate).toInt().coerceIn(first, voice.size)
-        val part = ShortArray(last - first) {
-            val edge = minOf(it, last - first - 1 - it, fade) / fade.toDouble()
-            (voice[first + it] * edge).toInt().toShort()
-        }
-        if (part.isNotEmpty()) out = (if (out.isEmpty()) part else out + gap + part)
+    val over = rate * 7 / 100
+    val parts = pieces.mapIndexedNotNull { number, piece ->
+        // A little more of each where they meet: that is where they run into each other.
+        val first = ((piece.start * rate).toInt() - if (number > 0) over / 3 else 0).coerceIn(0, voice.size)
+        val last = ((piece.endInclusive * rate).toInt() + if (number < pieces.size - 1) over / 3 else 0).coerceIn(first, voice.size)
+        voice.copyOfRange(first, last).takeIf { it.isNotEmpty() }
     }
-    return out
+    if (parts.isEmpty()) return ShortArray(0)
+    var out = FloatArray(0)
+    for (part in parts) {
+        val meet = if (out.isEmpty()) 0 else minOf(over, out.size, part.size)
+        val joined = FloatArray(out.size + part.size - meet)
+        out.copyInto(joined)
+        for (i in part.indices) {
+            val at = out.size - meet + i
+            if (i < meet) {
+                val turn = (i + 1).toFloat() / (meet + 1)
+                joined[at] = joined[at] * (1 - turn) + part[i] * turn
+            } else {
+                joined[at] = part[i].toFloat()
+            }
+        }
+        out = joined
+    }
+    return ShortArray(out.size) {
+        val edge = minOf(it, out.size - 1 - it, fade) / fade.toFloat()
+        (out[it] * edge).toInt().toShort()
+    }
 }
 
 /** Two strokes of a bell and a pause, three seconds of 16-bit mono, to be repeated. */

@@ -106,12 +106,12 @@ data class Reminder(
     }
 
     /**
-     * Ways to cut the title out of the recording, the likeliest first, each one the pieces in seconds.
-     * People do not pause between words: where a word ends and the next begins is known only to a few
-     * hundredths of a second, and a little too much or too little makes another word of it. So there
-     * are several to try, a little earlier and a little later, until one is heard as the title.
+     * The pieces of the recording that say the title, each with the times between which it may begin
+     * and end, in seconds; empty if nobody knows. People do not pause between words: where a word
+     * ends and the next begins is known only to a tenth of a second, and a little too much or too
+     * little makes another word of it. Only beside a silence the time is sure, and both are the same.
      */
-    fun titleCuts(): List<List<ClosedFloatingPointRange<Double>>> {
+    fun titlePieces(): List<TitlePiece> {
         val times = ranges(heard) ?: return emptyList()
         val words = titleWords()?.takeIf { it.isNotEmpty() && it.all(times.indices::contains) } ?: return emptyList()
         // Words that follow each other are one piece.
@@ -120,21 +120,17 @@ data class Reminder(
             if (runs.isNotEmpty() && runs.last().last == word - 1) runs[runs.size - 1] = runs.last().first..word else runs += word..word
         }
         if (runs.size > MOST_PIECES) return emptyList()
-        // For each piece where it may begin, then where it may end.
-        val edges = mutableListOf<List<Double>>()
-        for (run in runs) {
+        return runs.map { run ->
             val start = times[run.first].start
             val before = times.getOrNull(run.first - 1)?.endInclusive
-            edges += if (before == null || start - before > PAUSE) listOf(maxOf(start - AIR, 0.0)) else STARTS.map { maxOf(start + it, 0.0) }
             val end = times[run.last].endInclusive
             val next = times.getOrNull(run.last + 1)?.start
-            edges += if (next == null || next - end > PAUSE) listOf(end + AFTER) else ENDS.map { next + it }
+            TitlePiece(
+                start, next ?: end,
+                if (before == null || start - before > PAUSE) maxOf(start - AIR, 0.0).let { it..it } else maxOf(start - EARLY, 0.0)..start + LATE,
+                if (next == null || next - end > PAUSE) (end + AFTER).let { it..it } else maxOf(next - LATE, start + SHORTEST)..next + EARLY / 2,
+            )
         }
-        var choices = listOf(emptyList<Int>())
-        for (edge in edges) choices = choices.flatMap { chosen -> edge.indices.map { chosen + it } }
-        return choices.sortedBy { it.sum() }.take(MOST_CUTS).map { chosen ->
-            runs.indices.map { edges[2 * it][chosen[2 * it]]..edges[2 * it + 1][chosen[2 * it + 1]] }
-        }.filter { cut -> cut.all { it.endInclusive - it.start > SHORTEST } }
     }
 
     /** [pieces] were heard as the title; null: none was. */
@@ -184,12 +180,9 @@ data class Reminder(
         private const val AIR = 0.2
         private const val AFTER = 0.45
 
-        /** Where a piece may begin, from the time its first word was told at, and end, from the next word's. */
-        private val STARTS = listOf(-0.06, -0.12, 0.0, -0.18)
-        private val ENDS = listOf(0.0, -0.04, -0.08, 0.04)
-
-        /** Every try is a second of work for the recogniser. */
-        private const val MOST_CUTS = 8
+        /** How much earlier and later than it was told a word may begin. */
+        private const val EARLY = 0.18
+        private const val LATE = 0.12
         private const val MOST_PIECES = 3
         private const val SHORTEST = 0.1
 
@@ -281,3 +274,9 @@ private fun parseSchedule(text: String): Schedule {
     require(fine) { "no such days" }
     return Schedule(days, times.split(',').map(LocalTime::parse).also { require(it.isNotEmpty()) })
 }
+
+/** See [Reminder.titlePieces]. [from] and [until] are the times as the recogniser told them. */
+class TitlePiece(
+    val from: Double, val until: Double,
+    val start: ClosedFloatingPointRange<Double>, val end: ClosedFloatingPointRange<Double>,
+)
