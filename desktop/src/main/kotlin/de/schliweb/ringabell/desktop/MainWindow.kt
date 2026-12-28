@@ -47,6 +47,7 @@ class MainWindow(private val app: App, private val onLanguage: (Language?) -> Un
     private val scroll = JScrollPane(list)
     private val player = Player()
     private var playing: Int? = null
+    private var playingTitle = false
     private val clock = Timer(10_000) { refresh() }
     private var open: Int? = null
     private var showDone = false
@@ -298,7 +299,12 @@ class MainWindow(private val app: App, private val onLanguage: (Language?) -> Un
             buttons += button(say("Korrigieren", "Correct")) { correct(this, app, reminder) }
         }
         if (reminder.recording != null) {
-            buttons += button(if (playing == reminder.id) say("Anhalten", "Stop") else say("Anhören", "Listen")) { play(reminder) }
+            val heard = playing == reminder.id
+            buttons += button(if (heard && !playingTitle) say("Anhalten", "Stop") else say("Anhören", "Listen")) { play(reminder) }
+            // What the bell says of it, once the recogniser has found it in the recording.
+            if (reminder.titleSaid() != null && reminder.done == null) {
+                buttons += button(if (heard && playingTitle) say("Anhalten", "Stop") else say("Titel anhören", "Listen to title")) { play(reminder, title = true) }
+            }
         }
         buttons += button(say("Löschen", "Delete")) { remove(this, app, reminder) }
         view.add(row(*buttons.toTypedArray()))
@@ -351,13 +357,14 @@ class MainWindow(private val app: App, private val onLanguage: (Language?) -> Un
         toolkit.beep()
     }
 
-    private fun play(reminder: Reminder) {
-        val again = playing == reminder.id
+    private fun play(reminder: Reminder, title: Boolean = false) {
+        val again = playing == reminder.id && playingTitle == title
         player.stop()
         playing = null
         if (!again) {
             try {
-                player.play(app.recordings.resolve(reminder.recording!!)) {
+                playingTitle = title
+                player.play(app.recordings.resolve(reminder.recording!!), reminder.titleSaid().takeIf { title }) {
                     SwingUtilities.invokeLater {
                         if (playing == reminder.id) playing = null
                         refresh()

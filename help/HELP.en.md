@@ -64,6 +64,9 @@ Everything happens on your phone, without the internet.
   it is about, without day and time. This works
   only on the device you spoke to, and only after the first unlocking.
   Whoever is near hears it too.
+- RingABell cuts this part out of the recording itself and checks that it
+  can be understood. If so, the reminder shows **Listen to title**: that is
+  what the bell says. Otherwise it says the whole sentence.
 - **Done** ends the reminder. If it repeats, it rings again the next time.
 - **10 minutes** and **1 hour** put it off.
 - The volume is the one for alarms in the settings of your phone.

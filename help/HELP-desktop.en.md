@@ -24,6 +24,9 @@ Everything happens on your computer, without the internet.
   between the strokes of the bell: the part of the recording that says what
   it is about. This works only for reminders that you
   spoke to this computer. Whoever is near hears it too.
+- RingABell cuts this part out of the recording itself and checks that it
+  can be understood. If so, the reminder shows **Listen to title**: that is
+  what the bell says. Otherwise it says the whole sentence.
 - **It rings only while the computer is on and RingABell is running.** If the
   computer sleeps or is off, it rings as soon as it is on again and RingABell
   runs. For what matters, rely on your phone.

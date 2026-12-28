@@ -65,6 +65,9 @@ antwortest. Alles geschieht auf deinem Handy, ohne Internet.
   Glockenschlägen deine eigene Stimme: den Teil der Aufnahme, der sagt, worum
   es geht, ohne Tag und Uhrzeit. Das geht nur auf dem Gerät, auf dem du gesprochen hast, und erst
   nach dem ersten Entsperren. Wer in der Nähe ist, hört mit.
+- RingABell schneidet diesen Teil selbst aus der Aufnahme und prüft, ob er
+  zu verstehen ist. Gelingt das, steht bei der Erinnerung **Titel anhören**:
+  Das ist, was die Glocke sagt. Sonst sagt sie den ganzen Satz.
 - **Erledigt** beendet die Erinnerung. Wiederholt sie sich, klingelt sie
   beim nächsten Termin wieder.
 - **10 Minuten** und **1 Stunde** verschieben sie.

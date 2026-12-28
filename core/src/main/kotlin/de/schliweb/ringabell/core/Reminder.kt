@@ -30,6 +30,8 @@ data class Reminder(
     val recording: String? = null,
     /** When each word of the [sentence] is said in the [recording], as [Transcript.times] has it; on this device only. */
     val heard: String? = null,
+    /** The pieces of the recording in which the recogniser heard the title, like [heard]; only on the device that heard it. */
+    val cut: String? = null,
     val title: String = "",
     /** Null: there are still questions to answer. */
     @Serializable(ScheduleText::class) val schedule: Schedule? = null,
@@ -75,36 +77,69 @@ data class Reminder(
 
     /** Typed in place of what was heard: the recording does not say it. */
     fun said(sentence: String, language: Language, now: Instant) =
-        copy(sentence = sentence, language = language.code, heard = null, edited = after(edited, now))
+        copy(sentence = sentence, language = language.code, heard = null, cut = null, edited = after(edited, now))
 
     /**
-     * The pieces of the [recording] that say the [title], in seconds, with a little air around them.
-     * Null if nobody knows, or if it would not sound like speech: then the whole recording says it.
+     * The pieces of the [recording] that say the [title], in seconds: those of [cut], which the
+     * recogniser has heard the title in. Null if there are none: then the whole recording says it.
      */
-    fun titleSaid(): List<ClosedFloatingPointRange<Double>>? {
-        val times = heard?.split(' ')?.map { word ->
-            val (start, end) = word.split('-').map { it.toDoubleOrNull() ?: return null }.takeIf { it.size == 2 } ?: return null
-            start..end
-        } ?: return null
+    fun titleSaid(): List<ClosedFloatingPointRange<Double>>? = ranges(cut)?.takeIf { it.isNotEmpty() }
+
+    /** The words of the [sentence] that are the title, as they were said; null if nobody knows. */
+    fun titleSpoken(): String? {
+        val said = sentence.trim().split(Regex("\\s+"))
+        val words = titleWords()?.takeIf { it.isNotEmpty() && it.all(said.indices::contains) } ?: return null
+        return words.joinToString(" ") { said[it] }
+    }
+
+    /** Whether [text], which a recogniser heard in a cut, is the title and nothing else. */
+    fun saysTitle(text: String): Boolean {
+        fun plain(of: String) = of.lowercase().filter(Char::isLetterOrDigit)
+        val title = titleSpoken()?.let(::plain) ?: return false
+        return title.isNotEmpty() && plain(text) == title
+    }
+
+    private fun titleWords(): List<Int>? {
         val draft = understood()
         val minutes = draft.minutes
-        val words = (if (minutes != null && minutes.title == title) minutes.words else draft.words) ?: return null
-        if (words.isEmpty() || words.any { it !in times.indices }) return null
-        val pieces = mutableListOf<ClosedFloatingPointRange<Double>>()
-        for (word in words) {
-            // A word is told from its first sound to its last syllable: it is over where the next one begins,
-            // and the last one a little after it was told.
-            val over = times[word].endInclusive + AFTER
-            val piece = maxOf(times[word].start - BEFORE, 0.0)..minOf(times.getOrNull(word + 1)?.start ?: over, over)
-            val last = pieces.lastOrNull()
-            // Words that follow each other are one piece, with what is between them.
-            if (last != null && piece.start <= last.endInclusive + 0.3) pieces[pieces.size - 1] = last.start..maxOf(last.endInclusive, piece.endInclusive)
-            else pieces += piece
-        }
-        // Two pieces put together sound like a tape that was cut, and a single short word like a cough:
-        // then the whole sentence says it better.
-        return pieces.singleOrNull()?.takeIf { it.endInclusive - it.start >= SHORTEST }?.let(::listOf)
+        return (if (minutes != null && minutes.title == title) minutes.words else draft.words)?.distinct()?.sorted()
     }
+
+    /**
+     * Ways to cut the title out of the recording, the likeliest first, each one the pieces in seconds.
+     * People do not pause between words: where a word ends and the next begins is known only to a few
+     * hundredths of a second, and a little too much or too little makes another word of it. So there
+     * are several to try, a little earlier and a little later, until one is heard as the title.
+     */
+    fun titleCuts(): List<List<ClosedFloatingPointRange<Double>>> {
+        val times = ranges(heard) ?: return emptyList()
+        val words = titleWords()?.takeIf { it.isNotEmpty() && it.all(times.indices::contains) } ?: return emptyList()
+        // Words that follow each other are one piece.
+        val runs = mutableListOf<IntRange>()
+        for (word in words) {
+            if (runs.isNotEmpty() && runs.last().last == word - 1) runs[runs.size - 1] = runs.last().first..word else runs += word..word
+        }
+        if (runs.size > MOST_PIECES) return emptyList()
+        // For each piece where it may begin, then where it may end.
+        val edges = mutableListOf<List<Double>>()
+        for (run in runs) {
+            val start = times[run.first].start
+            val before = times.getOrNull(run.first - 1)?.endInclusive
+            edges += if (before == null || start - before > PAUSE) listOf(maxOf(start - AIR, 0.0)) else STARTS.map { maxOf(start + it, 0.0) }
+            val end = times[run.last].endInclusive
+            val next = times.getOrNull(run.last + 1)?.start
+            edges += if (next == null || next - end > PAUSE) listOf(end + AFTER) else ENDS.map { next + it }
+        }
+        var choices = listOf(emptyList<Int>())
+        for (edge in edges) choices = choices.flatMap { chosen -> edge.indices.map { chosen + it } }
+        return choices.sortedBy { it.sum() }.take(MOST_CUTS).map { chosen ->
+            runs.indices.map { edges[2 * it][chosen[2 * it]]..edges[2 * it + 1][chosen[2 * it + 1]] }
+        }.filter { cut -> cut.all { it.endInclusive - it.start > SHORTEST } }
+    }
+
+    /** [pieces] were heard as the title; null: none was. */
+    fun withCut(pieces: List<ClosedFloatingPointRange<Double>>?) =
+        copy(cut = pieces?.joinToString(" ") { "%.2f-%.2f".format(java.util.Locale.ROOT, it.start, it.endInclusive) })
 
     /** When to ring next; null if it is done or not planned yet. */
     fun wake(now: Instant, zone: ZoneId): Instant? = when {
@@ -142,12 +177,27 @@ data class Reminder(
         Reminder(id = id, sentence = "", said = said, uid = uid, edited = after(edited, now), removed = true)
 
     companion object {
-        /** Air before a word, and how long its last syllable may go on after it was told. */
-        private const val BEFORE = 0.06
+        /** In seconds: a silence between two words that is long enough to cut anywhere in it. */
+        private const val PAUSE = 0.25
+
+        /** Air before a piece that begins after a silence, and how long a last syllable may go on. */
+        private const val AIR = 0.2
         private const val AFTER = 0.45
 
-        /** In seconds: what is shorter is not said alone. */
-        private const val SHORTEST = 0.8
+        /** Where a piece may begin, from the time its first word was told at, and end, from the next word's. */
+        private val STARTS = listOf(-0.06, -0.12, 0.0, -0.18)
+        private val ENDS = listOf(0.0, -0.04, -0.08, 0.04)
+
+        /** Every try is a second of work for the recogniser. */
+        private const val MOST_CUTS = 8
+        private const val MOST_PIECES = 3
+        private const val SHORTEST = 0.1
+
+        /** "0.52-0.90 1.04-1.30" */
+        private fun ranges(text: String?): List<ClosedFloatingPointRange<Double>>? = text?.split(' ')?.map { word ->
+            val (start, end) = word.split('-').map { it.toDoubleOrNull() ?: return null }.takeIf { it.size == 2 } ?: return null
+            start..end
+        }
 
         /** From one ringing to the next while nobody answers. */
         val AGAIN: Duration = Duration.ofMinutes(5)

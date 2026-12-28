@@ -9,6 +9,7 @@ import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -116,8 +117,10 @@ class LoudnessTest {
     private val said = java.time.LocalDateTime.of(2026, 12, 24, 9, 0)
 
     /** To the hundredth of a second. */
-    private fun pieces(reminder: Reminder) =
-        reminder.titleSaid()?.map { Math.round(it.start * 100) / 100.0..Math.round(it.endInclusive * 100) / 100.0 }
+    private fun round(pieces: List<ClosedFloatingPointRange<Double>>?) =
+        pieces?.map { Math.round(it.start * 100) / 100.0..Math.round(it.endInclusive * 100) / 100.0 }
+
+    private fun cuts(reminder: Reminder) = reminder.titleCuts().map { round(it)!! }
 
     private fun heard(sentence: String, times: String?) =
         understand(sentence, said, Language.GERMAN).let { draft ->
@@ -125,30 +128,55 @@ class LoudnessTest {
         }
 
     @Test
-    fun onlyTheTitleIsSaid() {
+    fun theTitleCanBeCutInSeveralWays() {
         // erinnere mich morgen um 15 uhr an den zahnarzt
         val times = "0.50-0.90 1.00-1.20 1.40-1.80 1.90-2.00 2.10-2.50 2.60-2.80 3.00-3.10 3.20-3.30 3.40-4.00"
         val dentist = heard("Erinnere mich morgen um 15 Uhr an den Zahnarzt", times)
         assertEquals("Zahnarzt", dentist.title)
-        assertEquals(listOf(3.34..4.45), pieces(dentist))
-        // In two pieces around the time, or one short word: the whole sentence says it better.
+        assertEquals("Zahnarzt", dentist.titleSpoken())
+        // "den" runs into it: a little earlier and a little later; nothing follows, so the end is sure.
+        assertEquals(listOf(listOf(3.34..4.45), listOf(3.28..4.45), listOf(3.4..4.45), listOf(3.22..4.45)), cuts(dentist))
+        // Until one of them was heard as the title, the whole sentence says it.
+        assertNull(dentist.titleSaid())
+        assertEquals(listOf(3.28..4.45), round(dentist.withCut(listOf(3.28..4.45)).titleSaid()))
+        assertNull(dentist.withCut(listOf(3.28..4.45)).withCut(null).titleSaid())
+        // Two pieces around the time, each with a silence beside it: one way.
         val call = heard("Oma morgen um 15 Uhr anrufen", "0.10-0.40 0.80-1.20 1.30-1.40 1.50-1.90 2.00-2.20 2.60-3.20")
         assertEquals("Oma anrufen", call.title)
-        assertNull(call.titleSaid())
-        assertNull(heard("Morgen um 15 Uhr Tee", "0.1-0.5 0.6-0.7 0.8-1.2 1.3-1.5 1.6-1.75").titleSaid())
-        // Words that follow each other are one piece.
+        assertEquals("Oma anrufen", call.titleSpoken())
+        assertEquals(listOf(listOf(0.0..0.85, 2.4..3.65)), cuts(call))
+        // Said without a pause: the likeliest first, and not more than the recogniser has time for.
+        val fast = heard("Oma in vier Minuten anrufen", "0.90-1.22 1.22-1.38 1.38-1.70 1.70-2.18 2.18-2.54")
+        assertEquals(listOf(0.7..1.22, 2.12..2.99), cuts(fast).first())
+        assertTrue(listOf(0.7..1.18, 2.06..2.99) in cuts(fast))
+        assertEquals(8, cuts(fast).size)
+        // What the recogniser hears in a cut is the title or it is not.
+        assertTrue(fast.saysTitle("Oma anrufen."))
+        assertTrue(fast.saysTitle("oma an rufen"))
+        assertFalse(fast.saysTitle("O mal rufen."))
+        assertFalse(fast.saysTitle("Oma in anrufen"))
+        assertFalse(fast.saysTitle(""))
+        // Words that follow each other are one piece, and a short word may be said alone if it is understood.
         val bin = heard("Morgen um 15 Uhr den Müll rausbringen", "0.1-0.5 0.6-0.7 0.8-1.2 1.3-1.5 1.6-1.7 1.8-2.1 2.2-2.9")
-        assertEquals(listOf(1.74..3.35), pieces(bin))
+        assertEquals(listOf(1.74..3.35), cuts(bin).first())
+        assertEquals("Müll rausbringen", bin.titleSpoken())
+        assertEquals(listOf(1.54..2.2), cuts(heard("Morgen um 15 Uhr Tee", "0.1-0.5 0.6-0.7 0.8-1.2 1.3-1.5 1.6-1.75")).first())
         // A corrected word is still the same sound; a typed sentence is not in the recording.
-        assertEquals(listOf(3.34..4.45), pieces(dentist.copy(title = "Zahnärztin")))
-        assertNull(dentist.said("Zahnarzt morgen um 15 Uhr", Language.GERMAN, java.time.Instant.EPOCH).titleSaid())
-        // Not known, or not fitting the sentence: the whole recording.
-        assertNull(heard("Erinnere mich morgen um 15 Uhr an den Zahnarzt", null).titleSaid())
-        assertNull(heard("Erinnere mich morgen um 15 Uhr an den Zahnarzt", "0.5-0.9 1.0-1.2").titleSaid())
-        assertNull(heard("Erinnere mich morgen um 15 Uhr an den Zahnarzt", "nonsense").titleSaid())
+        assertEquals(listOf(3.34..4.45), cuts(dentist.copy(title = "Zahnärztin")).first())
+        val typed = dentist.withCut(listOf(3.28..4.45)).said("Zahnarzt morgen um 15 Uhr", Language.GERMAN, java.time.Instant.EPOCH)
+        assertNull(typed.titleSaid())
+        assertTrue(typed.titleCuts().isEmpty())
+        // Not known, or not fitting the sentence: no way.
+        assertTrue(heard("Erinnere mich morgen um 15 Uhr an den Zahnarzt", null).titleCuts().isEmpty())
+        assertTrue(heard("Erinnere mich morgen um 15 Uhr an den Zahnarzt", "0.5-0.9 1.0-1.2").titleCuts().isEmpty())
+        assertTrue(heard("Erinnere mich morgen um 15 Uhr an den Zahnarzt", "nonsense").titleCuts().isEmpty())
+        assertNull(dentist.copy(cut = "nonsense").titleSaid())
         // Other devices do not get it.
-        assertTrue("heard" !in export(listOf(dentist)))
-        assertEquals(times, merged(listOf(dentist), imported(export(listOf(dentist.copy(title = "x", named = java.time.Instant.now())))) ).single().heard)
+        val cut = dentist.withCut(listOf(3.28..4.45))
+        assertTrue("heard" !in export(listOf(cut)) && "cut" !in export(listOf(cut)))
+        val back = merged(listOf(cut), imported(export(listOf(cut.copy(title = "x", named = java.time.Instant.now()))))).single()
+        assertEquals(times, back.heard)
+        assertEquals("3.28-4.45", back.cut)
     }
 
     @Test
@@ -158,8 +186,10 @@ class LoudnessTest {
         fun reminder(time: String) = draft.withHalf(0, java.time.LocalTime.parse(time)).let {
             Reminder(1, "Morgen um 15 Uhr 20 Liegestütze", said, "1.wav", heard = times).planned(it.title, it.schedule!!, java.time.Instant.EPOCH)
         }
-        assertEquals(listOf(1.54..3.35), pieces(reminder("15:00")))
-        assertEquals(listOf(1.94..3.35), pieces(reminder("15:20")))
+        assertEquals(listOf(1.54..3.35), cuts(reminder("15:00")).first())
+        assertEquals("20 Liegestütze", reminder("15:00").titleSpoken())
+        assertEquals(listOf(1.94..3.35), cuts(reminder("15:20")).first())
+        assertEquals("Liegestütze", reminder("15:20").titleSpoken())
     }
 
     @Test
@@ -180,15 +210,23 @@ class LoudnessTest {
             val bell = bellStrokes(44_100)
             WavFile(file, rate).use { it.add(tone(0.1f, 6.0)) }
             val rings = ringing(44_100, file, listOf(1.0..2.0, 4.0..4.5))
-            assertEquals(1.0 + 0.125 + 0.5 + 0.7, (rings.size - bell.size) / 44_100.0, 0.55)
-            // The cut is where it is quiet: a word between two pauses comes whole, though the times are a little off.
-            WavFile(file, rate).use { it.add(tone(0.1f, 1.0) + FloatArray(rate / 10) + tone(0.1f, 1.0) + FloatArray(rate / 10) + tone(0.1f, 1.0)) }
-            val word = ringing(44_100, file, listOf(1.02..2.2))
-            val said = word.copyOfRange(bell.size, word.size - 44_100 * 7 / 10)
-            assertEquals(1.1, said.size / 44_100.0, 0.06)
-            assertTrue(abs(said[said.size / 2].toInt()) + abs(said[said.size / 2 + 11].toInt()) > 1000)
+            assertEquals(1.0 + 0.125 + 0.5 + 0.7, (rings.size - bell.size) / 44_100.0, 0.15)
+            // The recogniser is the judge: the first cut that it hears as the title, in what would be played.
+            val fast = heard("Oma in vier Minuten anrufen", "0.90-1.22 1.22-1.38 1.38-1.70 1.70-2.18 2.18-2.54")
+            val tried = mutableListOf<Double>()
+            fun listen(from: Int, samples: FloatArray): String {
+                assertEquals(rate, from)
+                tried += samples.size / from.toDouble()
+                return if (tried.size == 3) "Oma anrufen." else "O mal rufen."
+            }
+            assertEquals(fast.titleCuts()[2], titleCut(fast, file, ::listen))
+            assertEquals(3, tried.size)
+            assertEquals(0.52 + 0.125 + 0.87, tried[0], 0.12)
+            tried.clear()
+            assertNull(titleCut(fast, file) { _, _ -> "O mal rufen." })
+            assertNull(titleCut(fast.copy(heard = null), file) { _, _ -> "Oma anrufen." })
             // Pieces outside the recording: all of it.
-            assertEquals(3.2 + 0.7, (ringing(44_100, file, listOf(9.0..10.0)).size - bell.size) / 44_100.0, 0.25)
+            assertEquals(6.0 + 0.7, (ringing(44_100, file, listOf(9.0..10.0)).size - bell.size) / 44_100.0, 0.25)
         } finally {
             file.delete()
         }

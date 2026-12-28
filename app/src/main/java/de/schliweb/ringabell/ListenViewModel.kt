@@ -23,6 +23,7 @@ import de.schliweb.ringabell.core.WavFile
 import de.schliweb.ringabell.core.likelyWords
 import de.schliweb.ringabell.core.spoken
 import de.schliweb.ringabell.core.understand
+import de.schliweb.ringabell.core.voice
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -74,6 +75,7 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
         text = ""
         error = null
         val language = Tongue.of(app)
+        TitleCuts.stop()
         viewModelScope.launch {
             val said = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS)
             val file = File(recordings, "${System.currentTimeMillis()}.wav")
@@ -108,6 +110,7 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
                     val id = app.store.add(sentence, said, file.name, language, times).id
                     understood(id, understand(sentence, said, language))
                     latest = id
+                    if (times != null) TitleCuts.find(app, id, file, language)
                 } else {
                     file.delete()
                 }
@@ -179,16 +182,24 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
     private var player: AudioTrack? = null
 
-    /** Plays the recording, or stops it. */
-    fun play(reminder: Reminder) {
-        val again = playing == reminder.id
+    /** Whether it is only the title that is heard. */
+    var playingTitle by mutableStateOf(false)
+        private set
+
+    /** Plays the recording, or only what the bell says of it, the [title]; or stops it. */
+    fun play(reminder: Reminder, title: Boolean = false) {
+        val again = playing == reminder.id && playingTitle == title
         silence()
         val name = reminder.recording
         if (again || busy || name == null) return
         try {
-            val (rate, samples) = WavFile.read(File(recordings, name)) ?: throw IOException("not a recording")
             // As loud as speech: the microphone gives it much quieter.
-            val pcm = spoken(samples, rate)
+            val (rate, pcm) = if (title) {
+                voice(File(recordings, name), reminder.titleSaid()) ?: throw IOException("nothing to hear")
+            } else {
+                val (rate, samples) = WavFile.read(File(recordings, name)) ?: throw IOException("not a recording")
+                rate to spoken(samples, rate)
+            }
             val new = AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -213,6 +224,7 @@ class ListenViewModel(private val app: Application) : AndroidViewModel(app) {
             })
             new.play()
             playing = reminder.id
+            playingTitle = title
         } catch (e: Exception) {
             Log.w("RingABell", "recording cannot be played", e)
             error = Tongue.wrap(app).getString(R.string.no_recording)

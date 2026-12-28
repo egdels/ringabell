@@ -75,6 +75,7 @@
     <string name="over">Dieser Zeitpunkt ist schon vorbei.</string>
     <string name="repeats_fixed">An welchen Tagen sie sich wiederholt, lässt sich hier nicht ändern. Sprich sie dafür neu und lösche diese.</string>
     <string name="play">Anhören</string>
+    <string name="play_title">Titel anhören</string>
     <string name="stop_playing">Anhalten</string>
     <string name="no_recording">Die Aufnahme lässt sich nicht abspielen.</string>
     <string name="voice">Beim Klingeln vorsprechen</string>

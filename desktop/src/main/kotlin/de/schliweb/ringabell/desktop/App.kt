@@ -232,6 +232,12 @@ class App(home: Path, private val bell: Bell = Bell()) {
         val id = book.add(sentence, said, recording, language, heard).id
         latest = id
         understood(id, understand(sentence, said, language))
+        val reminder = book.reminders.firstOrNull { it.id == id }?.takeIf { heard != null } ?: return
+        listening.titleCut(reminder, likelyWords(book.reminders, language), language) { pieces ->
+            // Only if the sentence is still the one that was cut.
+            book.update(id) { if (it.heard == reminder.heard && it.sentence == reminder.sentence) it.withCut(pieces) else it }
+            screen?.changed()
+        }
     }
 
     fun draft(reminder: Reminder): Draft = drafts[reminder.id] ?: reminder.understood()

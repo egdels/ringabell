@@ -5,6 +5,7 @@ package de.schliweb.ringabell.desktop
 
 import de.schliweb.ringabell.core.WavFile
 import de.schliweb.ringabell.core.spoken
+import de.schliweb.ringabell.core.voice
 import de.schliweb.ringabell.core.ringing
 import java.awt.Toolkit
 import java.nio.ByteBuffer
@@ -53,11 +54,16 @@ open class Bell {
 class Player {
     private var clip: Clip? = null
 
-    fun play(file: Path, onEnd: () -> Unit) {
+    /** All of [file], or only its [pieces], in seconds: what the bell says of it. */
+    fun play(file: Path, pieces: List<ClosedFloatingPointRange<Double>>? = null, onEnd: () -> Unit) {
         stop()
-        val (rate, samples) = WavFile.read(file.toFile()) ?: throw java.io.IOException("not a recording: $file")
         // As loud as speech: the microphone gives it much quieter.
-        val pcm = spoken(samples, rate)
+        val (rate, pcm) = if (pieces != null) {
+            voice(file.toFile(), pieces) ?: throw java.io.IOException("nothing to hear: $file")
+        } else {
+            val (rate, samples) = WavFile.read(file.toFile()) ?: throw java.io.IOException("not a recording: $file")
+            rate to spoken(samples, rate)
+        }
         val bytes = ByteBuffer.allocate(pcm.size * 2).order(ByteOrder.LITTLE_ENDIAN)
         pcm.forEach { bytes.putShort(it) }
         val new = AudioSystem.getClip()

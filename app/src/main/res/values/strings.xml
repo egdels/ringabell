@@ -80,6 +80,7 @@
     <string name="over">This time is already over.</string>
     <string name="repeats_fixed">On which days it repeats cannot be changed here. Speak it again for that and delete this one.</string>
     <string name="play">Listen</string>
+    <string name="play_title">Listen to title</string>
     <string name="stop_playing">Stop</string>
     <string name="no_recording">The recording cannot be played.</string>
     <string name="voice">Say it when it rings</string>

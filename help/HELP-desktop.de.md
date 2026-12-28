@@ -26,6 +26,9 @@ bis du antwortest. Alles geschieht auf deinem Computer, ohne Internet.
   Glockenschlägen deine eigene Stimme: den Teil der Aufnahme, der sagt, worum
   es geht. Das geht nur für Erinnerungen, die
   du an diesem Computer gesprochen hast. Wer in der Nähe ist, hört mit.
+- RingABell schneidet diesen Teil selbst aus der Aufnahme und prüft, ob er
+  zu verstehen ist. Gelingt das, steht bei der Erinnerung **Titel anhören**:
+  Das ist, was die Glocke sagt. Sonst sagt sie den ganzen Satz.
 - **Es klingelt nur, solange der Computer läuft und RingABell gestartet ist.**
   Schläft der Computer oder ist er aus, klingelt es, sobald er wieder an ist
   und RingABell läuft. Verlass dich für Wichtiges auf dein Handy.

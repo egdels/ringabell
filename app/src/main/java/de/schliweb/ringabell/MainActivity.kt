@@ -289,8 +289,14 @@ private fun ReminderRow(line: Line.Item, model: ListenViewModel) {
                 PlainButton(stringResource(R.string.correct)) { correcting = true }
             }
             if (reminder.recording != null) {
-                val text = if (model.playing == reminder.id) R.string.stop_playing else R.string.play
+                val heard = model.playing == reminder.id
+                val text = if (heard && !model.playingTitle) R.string.stop_playing else R.string.play
                 PlainButton(stringResource(text), enabled = !model.busy) { model.play(reminder) }
+                // What the bell says of it, once the recogniser has found it in the recording.
+                if (reminder.titleSaid() != null && reminder.done == null) {
+                    val title = if (heard && model.playingTitle) R.string.stop_playing else R.string.play_title
+                    PlainButton(stringResource(title), enabled = !model.busy) { model.play(reminder, title = true) }
+                }
             }
             PlainButton(stringResource(R.string.remove)) { removing = true }
         }
