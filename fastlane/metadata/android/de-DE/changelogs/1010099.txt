@@ -1,0 +1,5 @@
+Neu in 1.1.0:
+- Aufnahmen werden beim Anhören so laut wie Sprache abgespielt
+- „Beim Klingeln vorsprechen“ im Menü: zwischen den Glockenschlägen hörst du mit deiner Stimme, worum es geht. RingABell schneidet dafür den Titel aus deiner Aufnahme und prüft, ob er zu verstehen ist; sonst bleibt es beim ganzen Satz
+- „Titel anhören“ bei der Erinnerung spielt, was die Glocke sagen wird
+- Der Ordner für mehrere Geräte lässt sich mit einem Kennwort verschlüsseln; alle Geräte brauchen dafür diese Version
